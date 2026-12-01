@@ -76,7 +76,11 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Recharts charts with validated palette + table view; 13 backend + 7 frontend tests
 
 ## Phase 11 – Testing, security review, bug fixing
-- [ ] Full test pass, security checklist, accessibility pass
+- [x] Route-wide auth sweep (47 protected endpoints), injection/CORS/size/UUID attack tests
+- [x] Security review written (`docs/security.md`); API docs toggle; proxy-aware rate limiting planned for deploy
+- [x] npm audit: 0 vulnerabilities; ⚠️ pip-audit blocked by local TLS interception (run in CI)
+- [x] Code splitting (46 chunks, no size warning, dev-only UI kit excluded), error boundary
+- [x] Full pass: 170 backend + 94 frontend tests, production build clean
 
 ## Phase 12 – Deployment & docs
 - [ ] Production config, Vercel + Render instructions (no paid services without approval)

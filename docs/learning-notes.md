@@ -1045,3 +1045,67 @@ The database counts, and Python only fills empty weeks with 0 so the chart has n
 ### I. Practice tasks
 1. **Easy:** add an "Overdue" count (open reminders whose due time has passed) to the dashboard summary and show it on a stat card.
 2. **Medium:** add a "week view" toggle to the calendar showing 7 columns with hourly rows for timed events.
+
+---
+
+## Phase 11 – Testing, security review and bug fixing
+
+### A. What are we building?
+No new features. This phase is about **proof**: a security sweep over every endpoint, extra attack tests, dependency audits, performance (code splitting), resilience (error boundary), and a written security review (`docs/security.md`).
+
+### B. Why?
+"It works on my machine" isn't enough. Interviewers ask *how do you know it's secure?* The answer should be "here are the tests", not "I think so".
+
+### C. Technologies
+pytest parametrization, FastAPI's OpenAPI schema, `npm audit`, `pip-audit`, `React.lazy` + `Suspense`, React error boundaries.
+
+### D. Files
+- `backend/tests/test_security.py`: the route sweep plus injection, CORS, size, header and UUID tests (55 cases).
+- `backend/app/core/config.py` + `main.py`: the `ENABLE_API_DOCS` switch.
+- `frontend/src/components/common/ErrorBoundary.jsx` (+ test).
+- `frontend/src/App.jsx`: lazy routes.
+- `frontend/src/layouts/AppLayout.jsx`: Suspense + ErrorBoundary.
+- `frontend/src/test/setup.js`: longer async timeout.
+- `docs/security.md`.
+
+### E. Code explained
+
+**1. A test that tests every endpoint, including future ones.**
+```python
+@pytest.mark.parametrize(("method", "path"), sorted(set(all_api_routes()) - PUBLIC_ROUTES))
+def test_every_non_public_route_requires_authentication(client, method, path): ...
+```
+It reads every route from `app.openapi()` and calls each one without a token, expecting 401. Add an endpoint and forget `CurrentUser`, and CI fails.
+
+**2. "A test that passes by testing nothing."** The first version walked `app.routes`. This FastAPI version nests included routers in an internal object, so the list was **empty**: the parametrized test was silently *skipped*, which looks like success. The guard test `test_route_inventory_is_complete` (asserting more than 40 routes) caught it. Lesson: **always assert your test data isn't empty.** Reading the OpenAPI schema (a public, stable API) fixed it.
+
+**3. Attack-style tests.** SQL-injection strings in search (`' OR 1=1 --`, `DROP TABLE`), a 7 MB body, a non-UUID id, a preflight from `evil.example`. Each must fail safely.
+
+**4. Dependency audits.** Your code can be perfect and a library can still have a known vulnerability.
+- `npm audit` found **0**.
+- `pip-audit` couldn't verify PyPI's TLS certificate on this machine. We did **not** disable certificate checks to force it through, because that would make the security tool insecure. It's documented as "run in CI".
+
+**5. Code splitting.** All pages were in one 899 KB file, including the chart library, even for the login page. `lazy(() => import('./pages/DashboardPage'))` creates a separate file per page, downloaded on first visit. The result is 46 chunks with no size warning, and the dev-only UI kit is fully removed from production because its `lazy()` call sits behind `import.meta.env.DEV`.
+
+**6. Error boundary.** One rendering bug used to unmount the entire app (a white screen). The boundary catches it and shows "This page ran into a problem" with a reload button. `key={pathname}` resets it when you navigate away.
+
+**7. Proxy-aware rate limiting.** In production, requests arrive through Render's proxy, so `request.client.host` is the proxy's IP. Without `--proxy-headers`, *all users would share one login rate limit*. The deployment command enables proxy headers.
+
+### F. Flow
+Not a request flow this time. The flow is the **quality gate**:
+
+`pytest` (170) + `vitest` (94) + `vite build` (no warnings) + `alembic check` + `npm audit` → commit.
+
+### G. Testing
+`cd backend && .venv\Scripts\python -m pytest -q` → 170 passed. `cd frontend && npm test` → 94 passed. Read `docs/security.md` and try to find a row you could break.
+
+### H. Interview questions
+1. **How do you guarantee every endpoint is protected?** A parametrized test reads all routes from the OpenAPI schema and asserts 401 without a token. New endpoints are covered automatically.
+2. **What's a false-positive green test, and how did you hit one?** A test that passes without checking anything. My route sweep was empty, so it was skipped. I added an assertion that the route list has more than 40 entries.
+3. **What is code splitting and why use it?** Breaking the JS bundle into per-route chunks loaded on demand. The first page loads faster because users download only what they visit.
+4. **What does an error boundary do?** It catches render errors in its subtree and shows a fallback instead of unmounting the whole React app.
+5. **Why are proxy headers important for rate limiting?** Behind a reverse proxy, the socket address is the proxy, so every user looks the same. With trusted `X-Forwarded-For`, the server sees the real client IP.
+
+### I. Practice tasks
+1. **Easy:** add `/api/v1/auth/me` with a *tampered* token (change one character) to a test and assert 401.
+2. **Medium:** set up a GitHub Actions workflow that runs `pytest` (with a PostgreSQL service container), `npm test` and `npm run build` on every push. (Phase 12 adds a starter workflow you can extend.)

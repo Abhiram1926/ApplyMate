@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
+import ErrorBoundary from '../components/common/ErrorBoundary'
+import Spinner from '../components/common/Spinner'
 
 /*
   The shell around every logged-in page:
@@ -17,6 +19,7 @@ import Topbar from './Topbar'
   from the menu button. <Outlet /> is where React Router renders the matching child route.
 */
 export default function AppLayout() {
+  const { pathname } = useLocation()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const menuButtonRef = useRef(null)
   const closeButtonRef = useRef(null)
@@ -72,7 +75,12 @@ export default function AppLayout() {
       <div className="flex min-h-screen flex-col">
         <Topbar onOpenMenu={() => setMobileNavOpen(true)} menuButtonRef={menuButtonRef} />
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
-          <Outlet />
+          {/* key: a new page gets a fresh boundary; Suspense shows a spinner while a page's code downloads */}
+          <ErrorBoundary key={pathname}>
+            <Suspense fallback={<Spinner label="Loading page…" />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </div>
