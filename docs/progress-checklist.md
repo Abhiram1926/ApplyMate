@@ -28,10 +28,10 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] 43 frontend tests passing (components, validation, layout, routing); production build OK
 
 ## Phase 3 – Database models
-- [ ] SQLAlchemy models for all 9 tables (UUID PKs, FKs, indexes, timestamps)
-- [ ] Alembic setup + first migration
-- [ ] ER diagram finalized in `database-schema.md`
-- [ ] Test database + model tests
+- [x] SQLAlchemy models for all 9 tables (UUID PKs, FKs, indexes, timestamps)
+- [x] Alembic setup + first migration (applied; `alembic check` clean)
+- [x] ER diagram finalized in `database-schema.md`
+- [x] Isolated test schema + 9 model/constraint tests
 
 ## Phase 4 – Backend API foundations
 - [ ] Consistent error format, pagination helper, request size limit

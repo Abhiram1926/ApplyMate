@@ -1,0 +1,5 @@
+# Store all text files with LF line endings in Git (silences "LF will be replaced by CRLF").
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
