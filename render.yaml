@@ -1,0 +1,48 @@
+# Render Blueprint for the ApplyMate BACKEND + PostgreSQL.
+# The frontend is deployed separately on Vercel (see docs/deployment.md).
+#
+# Nothing is created until YOU open this Blueprint in the Render dashboard and approve it.
+# Plans below are "free": free web services sleep when idle, and Render's free
+# PostgreSQL expires after a limited period. Check Render's current pricing before relying on it.
+# Schema: https://render.com/schema/render.yaml.json
+
+databases:
+  - name: applymate-db
+    plan: free
+    region: oregon            # immutable after creation: pick the region closest to your users
+    databaseName: applymate
+    user: applymate
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: applymate-api
+    runtime: python
+    plan: free
+    region: oregon
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Migrations run before the server starts (pre-deploy commands need a paid plan).
+    # --proxy-headers: rate limits see the real client IP instead of Render's proxy.
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: applymate-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true     # random secret generated once by Render
+      - key: CORS_ORIGINS
+        sync: false             # set in the dashboard to your Vercel URL, e.g. https://applymate.vercel.app
+      - key: GEMINI_API_KEY
+        sync: false             # set in the dashboard; leave empty to run without AI features
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: ENABLE_API_DOCS
+        value: "true"           # set to "false" to hide /docs publicly

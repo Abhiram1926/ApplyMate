@@ -1109,3 +1109,68 @@ Not a request flow this time. The flow is the **quality gate**:
 ### I. Practice tasks
 1. **Easy:** add `/api/v1/auth/me` with a *tampered* token (change one character) to a test and assert 401.
 2. **Medium:** set up a GitHub Actions workflow that runs `pytest` (with a PostgreSQL service container), `npm test` and `npm run build` on every push. (Phase 12 adds a starter workflow you can extend.)
+
+---
+
+## Phase 12 – Deployment preparation and documentation
+
+### A. What are we building?
+Everything needed to put ApplyMate online, **without deploying anything yet**:
+- a Render Blueprint (API + PostgreSQL),
+- Vercel config (SPA routing + security headers),
+- a GitHub Actions CI pipeline,
+- production-safe settings,
+- complete documentation.
+
+### B. Why?
+A portfolio project that runs only on your laptop is hard to show. Writing the deployment *as code* means it's repeatable, reviewable, and you can explain every line.
+
+### C. Technologies
+- **Render Blueprints** (`render.yaml`): infrastructure as code.
+- **Vercel** (`vercel.json`): rewrites and headers.
+- **GitHub Actions:** CI.
+- **Content-Security-Policy (CSP)** and **HSTS**.
+
+### D. Files
+`render.yaml`, `frontend/vercel.json`, `.github/workflows/ci.yml`, `backend/app/core/config.py` (DB URL normalization), `docs/deployment.md`, `docs/api-documentation.md` (complete), `docs/architecture.md` (AI layer + request lifecycle), `README.md` (final).
+
+### E. Code explained
+
+**1. `render.yaml`**
+- `fromDatabase: {name: applymate-db, property: connectionString}`: Render injects the database URL, so no password is ever written down.
+- `generateValue: true` for `JWT_SECRET_KEY`: Render creates a random secret once.
+- `sync: false` for `CORS_ORIGINS` and `GEMINI_API_KEY`: values you type in the dashboard, never committed.
+- Start command `alembic upgrade head && uvicorn …`: migrations run before the app starts, and they're idempotent. `--proxy-headers --forwarded-allow-ips="*"` lets rate limiting see real client IPs behind Render's proxy.
+- `healthCheckPath: /api/v1/health`: Render only routes traffic once the API **and** the database answer.
+
+**2. Database URL normalization.** Hosts give `postgres://…`, but SQLAlchemy needs `postgresql+psycopg://…` to know which driver to use. A small validator rewrites it, and a test covers it.
+
+**3. `vercel.json`**
+- The **SPA rewrite** sends every path to `index.html`. Without it, refreshing `/applications/123` would be a 404, because that file doesn't exist on the server. React Router handles the path in the browser.
+- **CSP** tells the browser which sources are allowed: scripts only from our own site, fonts from Google Fonts, API calls to `*.onrender.com`, and no framing (`frame-ancestors 'none'`). Even if an attacker injected a `<script src="evil.com">`, the browser would refuse to load it. It's the second layer of XSS defence.
+- Hashed assets (`index-a1b2c3.js`) are cached for a year (`immutable`). Their names change whenever their content changes.
+
+**4. CI pipeline.** Every push spins up a fresh PostgreSQL 17 container. Then:
+- **Backend:** migrations, `alembic check` (models equal the schema), pytest, `pip-audit` (which can run in CI, unlike on this machine).
+- **Frontend:** `npm ci`, tests, build, `npm audit`.
+
+Set Render to deploy only when these checks pass (`autoDeployTrigger: checksPass`).
+
+**5. Free tiers, honestly.** Free services sleep when idle, and free databases are time-limited. The docs say so, and say to check current pricing. Nothing is created without your approval in the dashboard.
+
+### F. Flow: a production request
+Browser on `applymate.vercel.app` → loads static files from Vercel's CDN (CSP and headers applied) → JS calls `https://applymate-api.onrender.com/api/v1/...` (allowed by CSP `connect-src` and by the API's CORS allow-list) → Render's proxy → uvicorn (real IP from `X-Forwarded-For`) → FastAPI → managed PostgreSQL / Gemini.
+
+### G. Testing the deployment
+Follow the post-deploy checklist in `docs/deployment.md`: health, register and login, refresh a deep link, upload and download a resume, run AI (or check the banner), and confirm no CORS or CSP errors in the console.
+
+### H. Interview questions
+1. **How is your app deployed?** A React static build on Vercel, FastAPI on Render with managed PostgreSQL, all defined as code (`render.yaml`, `vercel.json`), and CI on GitHub Actions running all tests and audits.
+2. **How do you run database migrations in production?** `alembic upgrade head` runs before the server starts. It's idempotent, and `alembic check` in CI guarantees the migrations match the models.
+3. **Why do SPAs need a rewrite rule?** The server has only `index.html`, while routes like `/applications/123` exist only in the browser. The rewrite serves `index.html` for every path.
+4. **What does a Content-Security-Policy do?** It tells the browser which origins may provide scripts, styles and connections, so injected scripts from other domains won't run. It's defence in depth against XSS.
+5. **How do you manage secrets across environments?** Environment variables only: generated by the platform (JWT secret), injected from linked resources (DB URL), or entered in the dashboard (API keys). Nothing is in Git, and the app refuses unsafe production defaults.
+
+### I. Practice tasks
+1. **Easy:** add a "Last deployed version" by returning `APP_VERSION` (an env var) from `/health` and showing it on the System status page.
+2. **Medium:** deploy it yourself following `docs/deployment.md`, then set `autoDeployTrigger: checksPass` so Render waits for CI.

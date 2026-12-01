@@ -83,5 +83,8 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Full pass: 170 backend + 94 frontend tests, production build clean
 
 ## Phase 12 – Deployment & docs
-- [ ] Production config, Vercel + Render instructions (no paid services without approval)
-- [ ] Final README, screenshots
+- [x] Production config (safety guard, DB URL normalization, docs toggle, proxy headers)
+- [x] `render.yaml` (API + PostgreSQL), `frontend/vercel.json` (SPA rewrite, CSP, caching), GitHub Actions CI
+- [x] Deployment guide, complete API docs, architecture update, final README
+- [ ] Deploy (your decision; requires your Render/Vercel accounts, nothing was deployed)
+- [ ] Screenshots for the README (take them from the running app)

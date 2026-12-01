@@ -7,7 +7,7 @@ refuses to start with them (see `check_production_safety`).
 
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
@@ -50,6 +50,15 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEMINI_TIMEOUT_SECONDS: int = 60
     AI_MAX_INPUT_CHARS: int = 24000  # cap on resume/JD text sent to the model (cost + token control)
+
+    @field_validator("DATABASE_URL", "TEST_DATABASE_URL")
+    @classmethod
+    def use_psycopg_driver(cls, value: str | None) -> str | None:
+        """Hosts (Render, Railway, Neon) give 'postgres://' or 'postgresql://' URLs.
+        SQLAlchemy needs the driver name: 'postgresql+psycopg://'."""
+        if value and value.startswith(("postgres://", "postgresql://")):
+            return "postgresql+psycopg://" + value.split("://", 1)[1]
+        return value
 
     @property
     def cors_origins_list(self) -> list[str]:
