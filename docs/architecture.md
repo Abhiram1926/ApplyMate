@@ -58,10 +58,38 @@ Components never call Axios directly; they call a function in `services/`. This 
 - Correct status codes: 200, 201, 204, 400/422 (validation), 401 (not logged in), 403/404 (not yours / not found), 429 (rate-limited), 503 (dependency down).
 - Every user-owned query is filtered by `user_id = current_user.id`.
 
-## 6. Environments
+## 6. AI layer
+
+```
+endpoint (ai.py) ──▶ analysis / interview / chat service ──▶ AIProvider (provider.py) ──▶ Gemini
+                          │                                       ▲
+                          ├─ privacy.prepare_text (redact + cap)   │  tests: FakeAIProvider
+                          ├─ prompts.py (grounding, injection tags)│  via dependency_overrides
+                          ├─ schemas.py (structured output + OUR scoring formula)
+                          └─ ai_analyses / chat_* tables (results, tokens, cache hash)
+```
+
+- **One provider class** talks to Gemini: timeouts, error translation, token usage, and Pydantic validation of structured JSON (with one retry).
+- **Scores are computed by our code** from the AI's classifications, so they're explainable and consistent.
+- **Cost control:** input caching by hash, validation before any call, input caps, a per-user rate limit, and token tracking.
+
+## 7. Request lifecycle (protected endpoint)
+
+1. **SecurityHeaders → CORS → BodySizeLimit** middleware.
+2. **Router** matches `/api/v1/...`.
+3. **Dependencies:** `get_db` (session), `get_current_user` (JWT → user, else 401), optional rate limit, optional AI provider.
+4. **Pydantic** validates the body and query (422 on failure).
+5. **Service:** business rules, with every query scoped by `user_id` (`get_owned` → 404 for others).
+6. **Response model** filters the output (no hashes or secrets).
+7. **Exception handlers** turn any `AppError` into `{error: {code, message, details}}`.
+
+## 8. Environments
 | | Local | Production (planned) |
 |---|---|---|
-| Frontend | Vite dev server :5173 | Vercel (static build) |
-| Backend | uvicorn :8000 | Render / Railway |
-| Database | local PostgreSQL | managed PostgreSQL |
+| Frontend | Vite dev server :5173 | Vercel (static build, `vercel.json` rewrites + CSP) |
+| Backend | uvicorn :8000 | Render (`render.yaml`, migrations on start, proxy headers) |
+| Database | local PostgreSQL 17 | Render managed PostgreSQL 17 |
 | Config | `.env` files (git-ignored) | platform environment variables |
+| CI | `pytest`, `npm test` locally | GitHub Actions (`.github/workflows/ci.yml`) |
+
+See [deployment.md](deployment.md) and [security.md](security.md).

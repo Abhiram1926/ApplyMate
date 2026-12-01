@@ -99,6 +99,12 @@ def test_page_metadata():
     assert PaginationParams(page=3, page_size=10).offset == 20
 
 
+@pytest.mark.parametrize("raw", ["postgres://u:p@host:5432/db", "postgresql://u:p@host:5432/db"])
+def test_hosting_database_urls_get_the_psycopg_driver(raw):
+    settings = Settings(DATABASE_URL=raw, _env_file=None)
+    assert settings.DATABASE_URL == "postgresql+psycopg://u:p@host:5432/db"
+
+
 def test_production_refuses_insecure_settings():
     with pytest.raises(ValidationError, match="JWT_SECRET_KEY"):
         Settings(ENVIRONMENT="production", CORS_ORIGINS="https://app.example.com", _env_file=None)
