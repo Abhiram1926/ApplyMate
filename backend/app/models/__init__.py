@@ -1,0 +1,25 @@
+"""Importing this package registers every model on Base.metadata.
+
+Alembic and the tests import `app.models` so that ALL tables are known.
+"""
+
+from app.models.ai_analysis import AIAnalysis
+from app.models.chat import ChatMessage, ChatSession
+from app.models.company import Company
+from app.models.interview import Interview
+from app.models.job_application import JobApplication
+from app.models.reminder import Reminder
+from app.models.resume import Resume
+from app.models.user import User
+
+__all__ = [
+    "AIAnalysis",
+    "ChatMessage",
+    "ChatSession",
+    "Company",
+    "Interview",
+    "JobApplication",
+    "Reminder",
+    "Resume",
+    "User",
+]

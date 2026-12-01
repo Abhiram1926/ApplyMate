@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     # --- Database ---
     # Format: postgresql+psycopg://USER:PASSWORD@HOST:PORT/DATABASE
     DATABASE_URL: str = "postgresql+psycopg://applymate:applymate@localhost:5432/applymate"
+    # Optional separate database for tests. If empty, tests use DATABASE_URL in an isolated schema.
+    TEST_DATABASE_URL: str | None = None
 
     # --- CORS: which browser origins may call this API ---
     # In .env write a comma-separated list, e.g. http://localhost:5173,https://applymate.vercel.app
