@@ -70,8 +70,10 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] 8 backend + 8 frontend tests with mocked AI
 
 ## Phase 10 – Calendar, reminders, analytics
-- [ ] Interviews and reminders (timezone-aware), upcoming events
-- [ ] Dashboard summary + charts from real data (Recharts)
+- [x] Interviews and reminders CRUD (timezone-aware, offsets required), calendar feed (interviews + reminders + follow-ups)
+- [x] Calendar month view, interview section on application page
+- [x] Dashboard summary (7 metrics, upcoming, recent) + analytics (weekly, status, monthly) from SQL aggregates, user timezone
+- [x] Recharts charts with validated palette + table view; 13 backend + 7 frontend tests
 
 ## Phase 11 – Testing, security review, bug fixing
 - [ ] Full test pass, security checklist, accessibility pass
