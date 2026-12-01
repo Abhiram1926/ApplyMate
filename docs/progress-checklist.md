@@ -50,9 +50,10 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Ownership tests (user A can't read/modify user B's data); URL validation hardening
 
 ## Phase 7 – Resumes
-- [ ] PDF upload (size limit, magic-byte check, safe random filenames, private storage)
-- [ ] PyMuPDF text extraction, versions, default resume, delete
-- [ ] Tests with sample PDFs
+- [x] PDF upload (chunked size limit, magic bytes, PyMuPDF parse, no encryption, page limit, sanitized names)
+- [x] Private storage in PostgreSQL bytea (deferred); authenticated download
+- [x] Text extraction, versions, default resume (auto-promote), rename, delete, duplicate detection
+- [x] 12 backend tests with generated PDFs; 6 frontend tests
 
 ## Phase 8 – AI resume analyzer & job match
 - [ ] `ai_service.py` (google-genai, structured JSON output, Pydantic validation)
