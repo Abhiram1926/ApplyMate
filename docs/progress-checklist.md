@@ -34,8 +34,8 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Isolated test schema + 9 model/constraint tests
 
 ## Phase 4 – Backend API foundations
-- [ ] Consistent error format, pagination helper, request size limit
-- [ ] Schemas (Pydantic) per resource
+- [x] Consistent error format, pagination helper, request size limit, security headers, rate limiter, production config guard (10 tests)
+- [x] Shared schemas (ORMModel, Page[T]); per-resource schemas are added with each module
 
 ## Phase 5 – Authentication & authorization
 - [ ] Argon2 hashing, register / login / me, JWT

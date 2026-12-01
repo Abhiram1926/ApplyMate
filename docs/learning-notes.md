@@ -472,3 +472,57 @@ connect_args={"options": "-csearch_path=pytest_applymate"}
 ### I. Practice tasks
 1. **Easy:** add a nullable `linkedin_url` column (`String(500)`) to `Company`. Generate a migration, read it, apply it, and confirm `alembic check` says nothing changed.
 2. **Medium:** write a test proving `SET NULL` works: create a reminder linked to an application, delete the application with raw SQL, then assert the reminder still exists with `application_id` = None.
+
+---
+
+## Phase 4 – API foundations
+
+### A. What are we building?
+The "plumbing" every endpoint shares: one error format, pagination, a request-size limit, rate limiting, security headers, and complete settings (JWT, Gemini, limits).
+
+### B. Why?
+Without this, every endpoint would handle errors differently and the frontend would need special cases everywhere. Limits and headers protect the server from abuse (huge uploads, password-guessing bots).
+
+### C. Technologies
+FastAPI **exception handlers**, **ASGI middleware**, **Pydantic generics** (`Page[T]`), **dependencies** (`Depends`), Python `threading.Lock` and `collections.deque`.
+
+### D. Files
+| File | Purpose |
+|---|---|
+| `core/config.py` | All settings. Production refuses to start with the dev JWT secret or localhost CORS |
+| `core/errors.py` | `AppError` family (`NotFoundError`, `ConflictError`...) + handlers producing `{"error": {code, message, details}}` |
+| `core/middleware.py` | `BodySizeLimitMiddleware` (413), `SecurityHeadersMiddleware` |
+| `core/rate_limit.py` | Sliding-window limiter + `auth_rate_limit` dependency |
+| `schemas/common.py` | `ORMModel`, `Page[T]`, `Pagination` dependency (`?page=1&page_size=20`) |
+| `tests/test_foundations.py` | 10 tests |
+
+### E. Code explained
+**1. Exceptions instead of HTTP inside services.** A service just does `raise NotFoundError("Application not found")`. A handler registered once with `@app.exception_handler(AppError)` turns any such exception into the JSON response. Services stay reusable (in tests, scripts) and know nothing about HTTP.
+
+**2. The 500 handler hides internals.** Unexpected exceptions are logged in full on the server, but the client only sees "Something went wrong". Stack traces can leak file paths, SQL and secrets.
+
+**3. Validation errors become field messages.** Pydantic reports `loc: ["body", "quantity"]`. We turn that into `{"field": "quantity", "message": "..."}`, so the frontend can show the message under the right input.
+
+**4. Middleware as an onion.** `add_middleware` wraps the app, and the *last* one added is the *outermost* layer. CORS is placed outside the body-size limit so a 413 still carries CORS headers. Otherwise the browser would hide the real error and show a confusing "CORS error".
+
+**5. Why count bytes, not just trust Content-Length?** The header is sent by the client, so it can lie. `limited_receive` counts the actual bytes as they stream in and aborts past the limit.
+
+**6. Sliding-window rate limiter.** For each key (for example `auth:/login:1.2.3.4`) we keep a queue of request times, drop entries older than 60s, and if 10 remain we reject with **429** and a `Retry-After` header. The `Lock` stops two threads from corrupting the queue at the same moment.
+
+**7. A real bug we hit:** `JSONResponse(404, {...})` crashed, because the first positional argument is `content`, not `status_code`. Lesson: for functions with several parameters, **use keyword arguments** (`status_code=..., content=...`). They're self-documenting and order-proof. The tests caught it immediately.
+
+### F. Flow: a request that's too big
+Browser → SecurityHeaders → CORS → BodySizeLimit sees `Content-Length: 50000000` → immediately sends 413 JSON → CORS adds `Access-Control-Allow-Origin` → SecurityHeaders adds `nosniff`... → the browser shows our message "Request body is too large."
+
+### G. Testing
+`pytest -v` → 23 passed. The foundation tests build a tiny FastAPI app with the real middleware, so each behavior is tested in isolation.
+
+### H. Interview questions
+1. **How do you return consistent errors in FastAPI?** Custom exception classes plus `app.exception_handler`, including overrides for `RequestValidationError` and `HTTPException`, so every error has the same JSON shape.
+2. **What is middleware?** Code that runs around every request and response. Examples: CORS, security headers, body-size limits, logging.
+3. **What is rate limiting and where did you apply it?** Capping requests per client per time window to stop brute-force and abuse. I use 10/min per IP on login/register and 10/min per user on AI endpoints, returning 429 with `Retry-After`.
+4. **Limitation of an in-memory rate limiter?** Counts are per process and lost on restart. With several instances you'd use a shared store like Redis.
+5. **Why paginate?** Returning 10,000 rows is slow for the database, the network and the browser. `LIMIT/OFFSET` with `total` and `pages` metadata lets the UI show "Page 2 of 5".
+
+### I. Practice task
+Add a `RequestIdMiddleware` that generates a UUID per request, adds an `X-Request-ID` response header, and includes the ID in the 500 error log. Test that the header is present.

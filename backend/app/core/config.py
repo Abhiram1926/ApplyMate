@@ -1,16 +1,19 @@
 """Application settings.
 
 All configuration comes from environment variables (or a local `.env` file).
-Nothing secret is hardcoded here — only safe development defaults.
+Nothing secret is hardcoded: only safe development defaults, and production
+refuses to start with them (see `check_production_safety`).
 """
 
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
 
 
 class Settings(BaseSettings):
-    # Tell pydantic-settings to also read a `.env` file next to where the app runs.
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # --- General ---
@@ -24,15 +27,46 @@ class Settings(BaseSettings):
     # Optional separate database for tests. If empty, tests use DATABASE_URL in an isolated schema.
     TEST_DATABASE_URL: str | None = None
 
-    # --- CORS: which browser origins may call this API ---
-    # In .env write a comma-separated list, e.g. http://localhost:5173,https://applymate.vercel.app
+    # --- CORS: which browser origins may call this API (comma-separated) ---
     # Stored as a plain string because pydantic-settings would try to parse a list[str] as JSON.
     CORS_ORIGINS: str = "http://localhost:5173"
+
+    # --- Authentication ---
+    JWT_SECRET_KEY: str = DEV_JWT_SECRET
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
+    # --- Limits ---
+    MAX_REQUEST_BODY_BYTES: int = 6 * 1024 * 1024  # whole request (multipart overhead included)
+    MAX_RESUME_BYTES: int = 5 * 1024 * 1024
+    MAX_RESUME_PAGES: int = 10
+    RATE_LIMIT_ENABLED: bool = True
+    AUTH_RATE_LIMIT_PER_MINUTE: int = 10  # per IP, login/register
+    AI_RATE_LIMIT_PER_MINUTE: int = 10  # per user, all AI endpoints
+
+    # --- Gemini AI ---
+    GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_TIMEOUT_SECONDS: int = 60
+    AI_MAX_INPUT_CHARS: int = 24000  # cap on resume/JD text sent to the model (cost + token control)
 
     @property
     def cors_origins_list(self) -> list[str]:
         """'a, b' -> ['a', 'b']"""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT == "production"
+
+    @model_validator(mode="after")
+    def check_production_safety(self):
+        if self.is_production:
+            if self.JWT_SECRET_KEY == DEV_JWT_SECRET or len(self.JWT_SECRET_KEY) < 32:
+                raise ValueError("JWT_SECRET_KEY must be set to a random value of at least 32 characters in production")
+            if any("localhost" in origin for origin in self.cors_origins_list):
+                raise ValueError("CORS_ORIGINS must not contain localhost in production")
+        return self
 
 
 @lru_cache
