@@ -47,7 +47,7 @@ class Settings(BaseSettings):
 
     # --- Gemini AI ---
     GEMINI_API_KEY: str | None = None
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_TIMEOUT_SECONDS: int = 60
     AI_MAX_INPUT_CHARS: int = 24000  # cap on resume/JD text sent to the model (cost + token control)
 

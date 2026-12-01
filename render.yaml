@@ -43,6 +43,6 @@ services:
       - key: GEMINI_API_KEY
         sync: false             # set in the dashboard; leave empty to run without AI features
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: ENABLE_API_DOCS
         value: "true"           # set to "false" to hide /docs publicly
