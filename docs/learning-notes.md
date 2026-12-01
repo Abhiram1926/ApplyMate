@@ -526,3 +526,96 @@ Browser → SecurityHeaders → CORS → BodySizeLimit sees `Content-Length: 500
 
 ### I. Practice task
 Add a `RequestIdMiddleware` that generates a UUID per request, adds an `X-Request-ID` response header, and includes the ID in the 500 error log. Test that the header is present.
+
+---
+
+## Phase 5 – Authentication and authorization
+
+### A. What are we building?
+Accounts. Users register and log in, receive a **JWT access token**, and every protected request carries it. The frontend gets login/register pages, protected routes, a user menu and a Settings page (profile, password, delete account).
+
+### B. Why?
+- **Authentication** = *who are you?* (login).
+- **Authorization** = *what may you access?* (only your own data).
+
+Without both, anyone could read anyone's resumes and applications.
+
+### C. Technologies
+| Tool | Why |
+|---|---|
+| **Argon2id** (`argon2-cffi`) | Modern password hashing: slow and memory-hard, with a random salt per hash |
+| **JWT** (`PyJWT`) | A signed token the server can verify without a database lookup of sessions |
+| **FastAPI `HTTPBearer` + `Depends`** | Reads `Authorization: Bearer …` and protects endpoints declaratively |
+| **React Context** | Makes `user`/`login`/`logout` available everywhere |
+| **Axios interceptors** | Attach the token to every request and react to 401 in one place |
+
+### D. Files
+Backend: `core/security.py` (hashing, tokens), `api/deps.py` (`CurrentUser`, `DbSession`, AI rate limit), `schemas/auth.py`, `services/auth_service.py`, `endpoints/auth.py`, `tests/test_auth.py` (17 tests).
+
+Frontend: `services/tokenStorage.js`, `services/apiClient.js` (interceptors), `services/authService.js`, `utils/apiError.js`, `context/AuthContext.js` + `AuthProvider.jsx`, `hooks/useAuth.js`, `hooks/useForm.js`, `components/auth/RouteGuards.jsx`, `components/common/Alert.jsx` + `ConfirmDialog.jsx`, `layouts/AuthLayout.jsx` + `UserMenu.jsx`, `pages/LoginPage.jsx`, `RegisterPage.jsx`, `SettingsPage.jsx`, `test/testUtils.jsx`, plus tests.
+
+### E. Code explained
+
+**1. Hashing vs encryption.** Encryption can be reversed with a key, but hashing cannot. We store `hash(password)`. At login we compute `verify(attempt, stored_hash)`. Even we can't see users' passwords. Argon2 deliberately takes ~50 ms and lots of memory, so a stolen database can't be brute-forced quickly.
+
+**2. Same error for "no such email" and "wrong password".**
+```python
+if user is None:
+    verify_password(password, DUMMY_HASH)   # spend the same time
+    raise AuthenticationError("Incorrect email or password")
+```
+Different messages, or a faster response for unknown emails, would let attackers discover which emails have accounts (**user enumeration**).
+
+**3. The JWT.** `header.payload.signature`. Payload: `{"sub": "<user id>", "type": "access", "iat": ..., "exp": ...}`. The signature is `HMAC-SHA256(header.payload, JWT_SECRET_KEY)`. Change one character of the payload and the signature no longer matches, so `decode` fails. Anyone can *read* the payload (it's only base64), so we never put secrets in it. `algorithms=["HS256"]` is passed explicitly, which blocks the classic "alg: none" attack.
+
+**4. `get_current_user`: authorization in one place.**
+```python
+def get_current_user(db: DbSession, credentials = Depends(bearer_scheme)) -> User:
+    ...decode token → load user → 401 if anything is wrong
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+@router.get("/me")
+def read_me(user: CurrentUser): return user
+```
+Adding `user: CurrentUser` to any endpoint protects it. From Phase 6 on, every query is filtered with `.where(Model.user_id == user.id)`.
+
+**5. Frontend token flow.**
+- Login succeeds → `setToken()` stores it in `sessionStorage` → `AuthProvider` sets `user` and `status='authenticated'`.
+- The **request interceptor** adds `Authorization: Bearer <token>` to every call.
+- The **response interceptor**: on a 401 (expired token), it clears the token and calls `logout()`, so React Router shows `/login`.
+- On page refresh: a token exists → `status='loading'` → `GET /auth/me` → authenticated (or logged out if expired). The spinner prevents a "flash" of the login page.
+
+**6. Route guards.** `ProtectedRoute` redirects anonymous users to `/login` and remembers `state.from`. `GuestRoute` sends logged-in users away from login/register. These are **UX only**: the real security is the backend checking every request.
+
+**7. The bug the tests caught.** After a successful login, `status` changed, so `GuestRoute` re-rendered *before* the login page's own `navigate()` and sent everyone to `/dashboard`, ignoring the page they originally wanted. The fix: `GuestRoute` itself redirects to `state.from`. The test "logs in and returns to the page the user wanted" guards it.
+
+**8. `useForm`: one hook for every form.** It holds values, errors, `submitting` and `formError`. `handleSubmit(onValid)` validates, runs the API call, and maps API validation errors to fields (`fieldMap` translates `full_name` → `fullName`).
+
+### F. Execution flow: logging in
+1. The user submits the form → `useForm` validates locally → `login({email, password})`.
+2. Axios `POST /api/v1/auth/login` (no token yet).
+3. FastAPI: the rate limiter checks the IP → Pydantic validates the body → `auth_service.authenticate` → `SELECT … WHERE lower(email)=…` → Argon2 verify.
+4. `create_access_token(user.id)` → `{access_token, expires_in, user}`.
+5. The browser stores the token → context updates → `GuestRoute` redirects to the remembered page.
+6. The next request, e.g. `GET /auth/me`, carries `Authorization: Bearer …` → `get_current_user` decodes it → `db.get(User, id)` → endpoint runs.
+
+### G. Testing
+- Backend: `pytest tests/test_auth.py -v` (17 tests: hashing, validation, duplicates, enumeration-safe errors, forged/expired tokens, rate limit, password change, account deletion).
+- Frontend: `npm test` (login redirect flow, server error display, register validation, interceptor behavior with a fake adapter).
+- Manually:
+  1. Open http://localhost:5173. You're redirected to login.
+  2. Register an account (or use `demo@applymate.dev` / `demo12345`).
+  3. Check the avatar menu, then Settings (change your name and password).
+  4. Log out.
+  5. Try http://localhost:8000/docs → **Authorize** → paste a token → `GET /auth/me`.
+
+### H. Interview questions
+1. **How do you store passwords?** Never in plain text. I store an Argon2id hash with a per-password random salt. Login verifies the attempt against the hash, and hashes are upgraded automatically if parameters change.
+2. **What's in a JWT and can users modify it?** A header, a payload (user id, expiry) and an HMAC signature. Users can read it but not modify it: any change breaks the signature, and the server rejects it.
+3. **Where do you store the token on the frontend, and what are the risks?** In `sessionStorage`. That avoids CSRF (it isn't sent automatically), but JavaScript can read it, so XSS is the main risk. React escapes output, tokens expire after 60 minutes, and the production alternative is an httpOnly cookie on the same site.
+4. **What's the difference between authentication and authorization?** Authentication proves identity (login, token). Authorization decides access. Here every query is scoped to `user_id = current_user.id`, so users can only reach their own rows.
+5. **Why rate-limit login?** To slow down brute-force and credential-stuffing attacks. After 10 attempts per minute per IP the API returns 429 with `Retry-After`.
+
+### I. Practice tasks
+1. **Easy:** add a "Show password" toggle (eye icon) to the login password input.
+2. **Medium:** add `last_login_at` (timestamptz, nullable) to `User`: a migration, set it in `authenticate()`, return it in `UserRead`, and display it on the Settings page.
