@@ -70,7 +70,7 @@ Steps:
 | `ENVIRONMENT` | backend | yes | `production` enables HSTS and the safety checks |
 | `CORS_ORIGINS` | backend | yes | Exact frontend origin(s); `localhost` is rejected in production |
 | `GEMINI_API_KEY` | backend | no | AI features are disabled when empty |
-| `GEMINI_MODEL` | backend | no | Default `gemini-2.5-flash`. Model names change over time, so check Google's current list |
+| `GEMINI_MODEL` | backend | no | Default `gemini-3.5-flash-lite`. Model names change over time, so check Google's current list |
 | `ENABLE_API_DOCS` | backend | no | `false` hides `/docs`, `/redoc` and `/openapi.json` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES`, `*_RATE_LIMIT_PER_MINUTE`, `MAX_RESUME_BYTES` | backend | no | Tuning |
 | `VITE_API_BASE_URL` | frontend (build time) | yes | Public value, baked into the JS bundle. Never put secrets in `VITE_*` |
