@@ -1,0 +1,111 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { vi } from 'vitest'
+import AIAnalyzerPage from './AIAnalyzerPage'
+import { TestProviders } from '../test/testUtils'
+import * as aiService from '../services/aiService'
+import * as resumesService from '../services/resumesService'
+import * as applicationsService from '../services/applicationsService'
+
+vi.mock('../services/aiService')
+vi.mock('../services/resumesService')
+vi.mock('../services/applicationsService')
+
+const JD = 'We need a React developer with TypeScript, REST APIs, testing experience and Docker familiarity.'
+
+const ANALYSIS = {
+  id: 'an1',
+  analysis_type: 'resume_analysis',
+  title: 'Frontend Dev @ Acme',
+  match_score: 56,
+  created_at: '2026-12-01T10:00:00Z',
+  cached: false,
+  result: {
+    summary: 'Good frontend fit.',
+    resume_title: 'Main resume',
+    matching_skills: ['React'],
+    missing_skills: ['TypeScript'],
+    relevant_experience: ['Internship'],
+    keywords: [
+      { keyword: 'React', importance: 'high', found_in_resume: true, evidence: 'React components' },
+      { keyword: 'TypeScript', importance: 'high', found_in_resume: false, evidence: '' },
+    ],
+    project_relevance: [],
+    improvement_suggestions: ['Quantify impact'],
+    recommended_topics: ['TypeScript basics'],
+    score_breakdown: {
+      score: 56, matched_weight: 5, total_weight: 9, method: 'Weighted share of keywords (high=3, medium=2, low=1).',
+      by_importance: { high: { found: 1, total: 2 }, medium: { found: 1, total: 1 }, low: { found: 0, total: 1 } },
+    },
+    disclaimer: 'This is an estimated heuristic match score… not an ATS score.',
+  },
+}
+
+function renderPage(path = '/ai/analyzer') {
+  return render(
+    <TestProviders>
+      <MemoryRouter initialEntries={[path]}>
+        <AIAnalyzerPage />
+      </MemoryRouter>
+    </TestProviders>,
+  )
+}
+
+describe('AIAnalyzerPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    aiService.getAIStatus.mockResolvedValue({ configured: true, model: 'gemini' })
+    aiService.listAnalyses.mockResolvedValue({ items: [], total: 0 })
+    resumesService.listResumes.mockResolvedValue([{ id: 'r1', title: 'Main resume', is_default: true }])
+    applicationsService.listApplications.mockResolvedValue({ items: [{ id: 'a1', job_title: 'Frontend Dev', company: { name: 'Acme' }, job_description: JD }], total: 1 })
+  })
+
+  it('requires a job description before calling the AI', async () => {
+    renderPage()
+    await screen.findByRole('option', { name: 'Main resume (default)' })
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/paste a job description/i)
+    expect(aiService.runAnalysis).not.toHaveBeenCalled()
+  })
+
+  it('runs an analysis and explains the score', async () => {
+    aiService.runAnalysis.mockResolvedValue(ANALYSIS)
+    renderPage()
+    await screen.findByRole('option', { name: 'Main resume (default)' })
+    await userEvent.type(screen.getByLabelText(/job description/i), JD)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    expect(aiService.runAnalysis).toHaveBeenCalledWith('resume_analysis', expect.objectContaining({ resumeId: 'r1', jobDescription: JD }))
+    expect(await screen.findByRole('img', { name: /estimated match score 56 out of 100/i })).toBeInTheDocument()
+    expect(screen.getByText(/how this score was calculated/i)).toBeInTheDocument()
+    expect(screen.getByText(/5 of 9 weighted points/i)).toBeInTheDocument()
+    expect(screen.getByText(/not an ATS score/i)).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: /keywords/i })
+    expect(within(table).getByText('TypeScript')).toBeInTheDocument()
+  })
+
+  it("uses the application's saved description in job-match mode from the URL", async () => {
+    aiService.runAnalysis.mockResolvedValue({ ...ANALYSIS, analysis_type: 'job_match', result: { ...ANALYSIS.result, requirements: [], suggested_projects: [], improvements: [], interview_topics: [], score_breakdown: { method: 'm', counts: { met: 0, partial: 0, missing: 0 }, earned_weight: 0, total_weight: 0 } } })
+    renderPage('/ai/analyzer?application=a1&mode=job_match')
+    expect(await screen.findByRole('tab', { name: 'Job match' })).toHaveAttribute('aria-selected', 'true')
+    await screen.findByText(/leave empty to use the application's saved description/i)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    await waitFor(() => expect(aiService.runAnalysis).toHaveBeenCalledWith('job_match', expect.objectContaining({ applicationId: 'a1', jobDescription: '' })))
+  })
+
+  it('shows API errors such as rate limits', async () => {
+    aiService.runAnalysis.mockRejectedValue({ response: { status: 429, data: { error: { code: 'ai_rate_limited', message: 'The AI service is busy. Please wait a minute.' } } } })
+    renderPage()
+    await screen.findByRole('option', { name: 'Main resume (default)' })
+    await userEvent.type(screen.getByLabelText(/job description/i), JD)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('busy')
+  })
+
+  it('warns when AI is not configured', async () => {
+    aiService.getAIStatus.mockResolvedValue({ configured: false, model: 'gemini' })
+    renderPage()
+    expect(await screen.findByText(/AI features are not configured yet/i)).toBeInTheDocument()
+  })
+})

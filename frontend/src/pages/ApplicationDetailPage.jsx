@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -72,6 +72,7 @@ export default function ApplicationDetailPage() {
         }
         actions={
           <>
+            <Button variant="secondary" leftIcon={Sparkles} onClick={() => navigate(`/ai/analyzer?application=${application.id}&mode=job_match`)}>Analyze with AI</Button>
             <Button variant="outline" leftIcon={Pencil} onClick={() => setEditOpen(true)}>Edit</Button>
             <Button variant="outline" leftIcon={Trash2} className="text-red-700" onClick={() => setDeleteOpen(true)}>Delete</Button>
           </>

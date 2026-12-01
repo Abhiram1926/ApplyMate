@@ -79,6 +79,18 @@ def client(db_session) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+@pytest.fixture
+def fake_ai():
+    """Replace the real Gemini provider with a fake for this test."""
+    from app.services.ai.provider import get_ai_provider
+    from tests.fake_ai import FakeAIProvider
+
+    provider = FakeAIProvider()
+    app.dependency_overrides[get_ai_provider] = lambda: provider
+    yield provider
+    app.dependency_overrides.pop(get_ai_provider, None)
+
+
 @pytest.fixture(autouse=True)
 def reset_rate_limits():
     """Each test starts with fresh rate-limit counters."""
