@@ -2,7 +2,7 @@
 
 **Your AI-powered job search companion.** ApplyMate lets you track job applications, manage resumes, analyze a resume against a job description with Google Gemini, practice interviews, and see your job-search progress, all in one place.
 
-> Status: **Phase 1 – project setup** (see [docs/progress-checklist.md](docs/progress-checklist.md))
+> Status: **Phase 2 – design system & app shell complete** (see [docs/progress-checklist.md](docs/progress-checklist.md))
 
 ## Tech stack
 
@@ -56,7 +56,7 @@ copy .env.example .env
 npm run dev                     # http://localhost:5173
 ```
 
-Open http://localhost:5173. The **System status** page shows whether the frontend, the API, and the database are connected.
+Open http://localhost:5173. The **System status** page shows whether the frontend, the API, and the database are connected. In development, **UI kit** (`/ui-kit`) showcases every design-system component.
 
 ## Tests
 

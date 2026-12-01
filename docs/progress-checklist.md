@@ -19,10 +19,13 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Docs: README, architecture, schema plan, API docs, learning notes
 
 ## Phase 2 – Design system & dashboard UI
-- [ ] Common components: Button, Input, Select, Textarea, Card, Badge, Modal, Table, Toast, EmptyState, Spinner
-- [ ] App layout: responsive sidebar + top bar + mobile drawer
-- [ ] Pages wired to routes (show real empty states until the data APIs exist; no fake buttons)
-- [ ] Component tests for the design system
+- [x] Design tokens (colors, font, focus ring) in `index.css`
+- [x] Common components: Button, Input, Select, Textarea, FormField, Card, Badge/StatusBadge, Modal, DataTable, Toast, EmptyState, Spinner, PageHeader
+- [x] Utilities: `cn`, form validation, table sorting, application status metadata
+- [x] App layout: responsive sidebar + sticky top bar + mobile drawer + skip link
+- [x] Routes: Dashboard, System status, UI kit (dev only), 404; planned modules shown as disabled "Soon" items
+- [x] Dashboard: honest empty state + live system card (no fake numbers)
+- [x] 43 frontend tests passing (components, validation, layout, routing); production build OK
 
 ## Phase 3 – Database models
 - [ ] SQLAlchemy models for all 9 tables (UUID PKs, FKs, indexes, timestamps)

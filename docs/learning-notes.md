@@ -195,3 +195,174 @@ JavaScript fundamentals here:
 ### I. Practice tasks
 1. **Easy:** add `"server_time"` (current UTC time as an ISO string) to the `/health` response. Hint: `from datetime import datetime, UTC` and `datetime.now(UTC).isoformat()`. Then show it on the status page under the card, and add one assertion to a backend test.
 2. **Medium:** make the status page show how long the health check took (in ms). Hint: `performance.now()` before and after the `await`.
+
+---
+
+## Phase 2 – Design system and app shell
+
+### A. What are we building?
+1. A **design system**: a small library of reusable building blocks (Button, Input, Card, Modal, Table, Toast...) that every future page is assembled from.
+2. The **app shell**: sidebar + top bar + page area, responsive from phone to desktop.
+3. The first real pages: **Dashboard**, **System status**, a dev-only **UI kit**, and a **404** page.
+
+### B. Why?
+- **Consistency:** if every page builds its own buttons, you end up with 6 slightly different blues. With one `<Button>`, a style change happens in one file.
+- **Speed later:** Phase 6's application form is just `<Input>`, `<Select>` and `<Button>` put together. The hard parts (accessibility, validation display, loading states) are already solved.
+- **Honesty:** modules without a backend appear as disabled "Soon" items and the dashboard shows an empty state, so there are no fake buttons or invented numbers.
+
+### C. Technologies
+| Tool | Role in this phase |
+|---|---|
+| **Tailwind v4 `@theme`** | Our colors become classes (`bg-primary-800`). `@utility focus-ring` defines one reusable keyboard-focus style |
+| **React Router** | Layout route + `<Outlet />`, `NavLink` active styling, `Navigate` redirects, catch-all `*` route |
+| **React Context** | Toasts can be triggered from any component without passing props down |
+| **`createPortal`** | Renders the modal at the end of `<body>` so parent CSS can't clip it |
+| **Lucide** | Consistent icon set; every decorative icon has `aria-hidden="true"` |
+| **Vitest + Testing Library** | Tests interact like a user: by role, label and keyboard |
+
+### D. Files
+| File | Purpose |
+|---|---|
+| `src/index.css` | Design tokens: full color scales, font, `focus-ring` utility |
+| `utils/cn.js` | Joins class names, skipping `false`/`undefined` |
+| `utils/validation.js` | `validate(values, schema)` + `rules.required/email/minLength/maxLength` |
+| `utils/sorting.js` | `nextSort` (click logic) + `sortRows` (client-side sort) |
+| `utils/applicationStatus.js` | The 7 statuses with labels and badge colors |
+| `components/common/Button.jsx` | 5 variants, 3 sizes, loading state |
+| `components/common/FormField.jsx` | Label + control + hint/error, wired for screen readers |
+| `components/common/Input.jsx`, `Select.jsx`, `Textarea.jsx` | Form controls built on FormField |
+| `components/common/Card.jsx` | `Card`, `CardHeader`, `CardBody` |
+| `components/common/Badge.jsx` | `Badge` (7 tones) + `StatusBadge` |
+| `components/common/Modal.jsx` | Accessible dialog (focus trap, Escape, backdrop) |
+| `components/common/DataTable.jsx` | Config-driven table with sortable headers, loading and empty states |
+| `components/common/ToastViewport.jsx` | Draws the toasts in the corner |
+| `components/common/EmptyState.jsx`, `Spinner.jsx`, `PageHeader.jsx` | Small shared pieces |
+| `context/ToastContext.js` + `ToastProvider.jsx` | Toast state, shared app-wide |
+| `hooks/useToast.js` | `const { showToast } = useToast()` |
+| `hooks/useSystemHealth.js` | Health loading logic, moved out of the status page |
+| `layouts/navigation.js` | Sidebar items config (single source of truth) |
+| `layouts/Sidebar.jsx`, `Topbar.jsx`, `AppLayout.jsx` | The shell |
+| `pages/DashboardPage.jsx`, `SystemStatusPage.jsx`, `UiKitPage.jsx`, `NotFoundPage.jsx` | Pages |
+| `*.test.jsx` / `*.test.js` | 43 tests |
+
+**Folder decision:** Sidebar and Topbar live in `layouts/` rather than `components/`, because they only exist to build layouts.
+
+### E. Key code explained
+
+#### 1. Props, defaults and "rest" (Button)
+```jsx
+export default function Button({ variant = 'primary', loading = false, type = 'button', children, ...rest }) {
+  return <button type={type} disabled={rest.disabled || loading} {...rest}>{children}</button>
+}
+```
+- `{ variant = 'primary' }` is **destructuring with a default**: take `props.variant`, or use `'primary'` if it's missing.
+- `...rest` collects *every other prop* (`onClick`, `aria-label`...). `{...rest}` then spreads them onto the real `<button>`. So `Button` supports everything a normal button does without listing each prop.
+- `type="button"` by default: inside a `<form>`, a plain `<button>` is a **submit** button. Forgetting this is a classic bug where clicking "Cancel" submits the form.
+- `loading` disables the button, which prevents double-submits (two identical applications saved).
+
+#### 2. Render props and accessibility (FormField)
+```jsx
+<FormField label="Email" error={errors.email}>
+  {(fieldProps) => <input {...fieldProps} />}
+</FormField>
+```
+`children` here is a **function**. FormField generates a unique id (`useId()`), then calls the function with `{ id, 'aria-invalid', 'aria-describedby' }`. Result:
+- `<label htmlFor={id}>` + `<input id={id}>`: clicking the label focuses the input, and screen readers say "Email, edit text".
+- `aria-describedby` points to the error `<p>`, so a blind user hears "Email, invalid, Email is required".
+
+#### 3. Controlled forms (UI kit form)
+```jsx
+const [values, setValues] = useState({ name: '', email: '' })
+function handleChange(event) {
+  const { name, value } = event.target
+  setValues((current) => ({ ...current, [name]: value }))
+}
+```
+- **Controlled input:** React state is the "source of truth", and the input just displays `value={values.email}`.
+- `[name]: value` is a **computed property name**: if the input's `name` is `"email"`, this becomes `email: value`. One handler serves every field.
+- `setValues((current) => ...)` is a **functional update**: it always starts from the latest state.
+- `event.preventDefault()` in `handleSubmit` stops the browser from reloading the page (the default HTML form behavior).
+- `noValidate` on `<form>` turns off the browser's own popups, so we show our consistent error messages instead.
+
+#### 4. Context (Toasts)
+```
+<ToastProvider>          ← owns [toasts] state, provides { showToast, dismissToast }
+  <App>
+    ...deep inside...
+      useToast().showToast({ title: 'Saved' })   ← no props passed down
+```
+- `createContext` makes the channel, `<ToastContext.Provider value={...}>` broadcasts, and `useContext(ToastContext)` reads.
+- `useCallback` / `useMemo` keep the same function/object between renders, so components reading the context don't re-render for no reason.
+- Timers are stored in a `useRef(new Map())` and cleared on dismiss and on unmount. A **ref** holds a value that survives re-renders *without* causing one.
+
+#### 5. Modal internals
+- **Portal:** `createPortal(jsx, document.body)`. The JSX is written inside the page component but appears in the DOM at the end of `<body>`.
+- **Effects with cleanup:** `useEffect(() => { ...setup...; return () => { ...cleanup... } }, [open])`. Setup adds the keydown listener, locks scrolling and focuses the first field. Cleanup removes the listener, restores scrolling and returns focus to the button that opened the modal.
+- **The bug we prevented:** if `onClose` were in the dependency list and a parent passed `onClose={() => setOpen(false)}`, that arrow function is a *new function every render*. Typing in the modal → parent re-renders → effect re-runs → focus jumps to the first field. We store `onClose` in a ref instead, and a test ("keeps focus in the field while typing") guards it.
+- **Focus trap:** on Tab from the last element, focus goes to the first, and on Shift+Tab from the first, it goes to the last.
+
+#### 6. Layout routes
+```jsx
+<Route element={<AppLayout />}>          // no path = layout route
+  <Route path="dashboard" element={<DashboardPage />} />
+</Route>
+```
+URL `/dashboard` → React Router renders `AppLayout`, and AppLayout's `<Outlet />` renders `DashboardPage`. Navigating swaps only the Outlet: the sidebar stays and there's no page reload. That's what makes it a **SPA** (single-page application).
+
+`{import.meta.env.DEV && <Route path="ui-kit" ... />}`: in a production build `DEV` is `false`, so the route disappears and the bundler drops the UI kit code entirely (we verified it isn't in `dist/`).
+
+#### 7. DataTable: "dumb" component, smart parent
+The table reports clicks (`onSortChange({ key, direction })`) but doesn't sort the data. The UI kit sorts in the browser with `sortRows`. In Phase 6 the Applications page will instead call `GET /applications?sort=applied_on&direction=desc` and let PostgreSQL sort, which is required once data is paginated. The same table works for both. That's **separation of concerns**.
+
+#### 8. Responsive design
+Tailwind is **mobile-first**: classes without a prefix apply everywhere, and `lg:` applies at ≥1024px.
+- `hidden lg:block` on the desktop sidebar: hidden on phones, shown on large screens.
+- `lg:pl-64` on the page wrapper leaves room for the 16rem (256px) sidebar only on desktop.
+- `lg:hidden` on the menu button: shown only on small screens.
+- The table wrapper has `overflow-x-auto`, so wide tables scroll inside the card on phones instead of breaking the page.
+
+### F. Execution flow: opening the modal in the UI kit
+1. Click **Open modal** → `setOpen(true)` → React re-renders `ModalDemo`.
+2. `<Modal open>` returns a portal → the dialog appears at the end of `<body>`.
+3. After painting, the effect runs: it remembers the opener button, focuses "Company name", adds the keydown listener and locks page scroll.
+4. You type → `setCompany` → re-render → the effect does **not** re-run (its only dependency, `open`, didn't change), so focus stays put.
+5. Click **Save** with an empty field → `validate()` returns `{ company: 'Company name is required' }` → `setError` → the Input shows the red message, linked via `aria-describedby`.
+6. Type a name, click Save → `showToast(...)` → the ToastProvider adds it to state → ToastViewport renders it and starts a 4s timer → `close()` → `open` becomes `false`.
+7. The effect cleanup runs: the listener is removed, scrolling is restored, and focus returns to **Open modal**.
+
+### G. Testing it yourself
+1. `cd frontend` → `npm test` → **43 passed**.
+2. Open http://localhost:5173 and check that:
+   - `/` redirects to **/dashboard**, which shows an empty state and a "System" card saying "All systems connected".
+   - the sidebar's Dashboard link is highlighted, and Applications/Resumes/... are greyed out with "Soon" (hover to see the phase).
+   - **UI kit**: every button shows a toast; "Simulate save" shows a spinner for 1.5s; submitting the empty form shows 3 errors; table headers sort; "Show empty state" toggles.
+3. **Keyboard only:** press Tab from the page top. The first stop is "Skip to content". Open the modal with Enter, Tab around (focus stays inside), press Escape (focus returns to the button).
+4. **Responsive:** press F12 → toggle device toolbar (Ctrl+Shift+M) → choose a phone. The sidebar disappears, ☰ opens the drawer, and choosing a page closes it.
+5. Visit http://localhost:5173/anything → 404 page → "Go to dashboard".
+
+How the tests work:
+- They query by **role and label** (`getByRole('button', { name: 'Save' })`, `getByLabelText('Email')`), the same way assistive technology sees the page. If a test can't find a button by its name, a screen-reader user can't either.
+- `userEvent` simulates real typing, clicking, Tab and Escape.
+- `vi.useFakeTimers()` + `vi.advanceTimersByTime(4000)` test the toast auto-dismiss instantly.
+- `MemoryRouter` lets a test start at any URL.
+
+### H. Interview questions
+
+1. **What is a design system and why build one?**
+   A shared set of tokens (colors, spacing, fonts) and reusable components with documented behavior. It keeps the UI consistent, makes new pages faster to build, and solves accessibility once in the base components instead of on every page.
+
+2. **What's the difference between props, state and context?**
+   Props are inputs passed from parent to child (read-only for the child). State is data a component owns and changes with `setState`, which triggers a re-render. Context shares a value with a whole subtree without passing props through every level. I use it for toasts, and will use it for the logged-in user.
+
+3. **What does `useEffect`'s cleanup function do? Give an example.**
+   It runs before the effect re-runs and when the component unmounts. It undoes the setup: in my Modal it removes the keydown listener, restores page scrolling and returns focus. Without it, listeners pile up and leak memory.
+
+4. **How did you make the modal accessible?**
+   `role="dialog"`, `aria-modal`, and `aria-labelledby` pointing at the title. Focus moves in on open and back to the opener on close, Tab is trapped inside, Escape closes, and it renders via a portal so it sits above everything. All of it is covered by tests.
+
+5. **Why do your tests use `getByRole` and `getByLabelText` instead of CSS classes or test IDs?**
+   They test what the user experiences, not implementation details. Changing a CSS class doesn't break them, but removing a button's accessible name does, and that's a real bug for screen-reader users.
+
+### I. Practice tasks
+1. **Easy:** add an `accent` variant to `Button` (teal: `bg-accent-600 text-white hover:bg-accent-700`), show it in the UI kit, and add a test that renders it.
+2. **Medium:** add a `rules.url(message)` rule to `validation.js` (hint: `new URL(value)` throws for invalid URLs, so use `try/catch`). Add a "Job posting URL" input to the UI kit form, plus tests in `utils.test.js`. You'll reuse it in Phase 6.

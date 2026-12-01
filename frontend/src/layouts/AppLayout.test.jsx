@@ -1,0 +1,61 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import AppLayout from './AppLayout'
+
+// MemoryRouter = a router that keeps the URL in memory, perfect for tests.
+function renderAt(path) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="dashboard" element={<p>Dashboard content</p>} />
+          <Route path="status" element={<p>Status content</p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('AppLayout', () => {
+  it('renders the current page inside the layout and marks its nav link active', () => {
+    renderAt('/dashboard')
+    expect(screen.getByText('Dashboard content')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('navigates between pages with sidebar links', async () => {
+    renderAt('/dashboard')
+    await userEvent.click(screen.getByRole('link', { name: 'System status' }))
+    expect(screen.getByText('Status content')).toBeInTheDocument()
+  })
+
+  it('renders planned modules as disabled items, not links', () => {
+    renderAt('/dashboard')
+    expect(screen.queryByRole('link', { name: /applications/i })).not.toBeInTheDocument()
+    const planned = screen.getByText('Applications').closest('[aria-disabled="true"]')
+    expect(planned).toHaveAttribute('title', 'Coming in Phase 6')
+  })
+
+  it('opens the mobile drawer and closes it with Escape, returning focus', async () => {
+    renderAt('/dashboard')
+    const menuButton = screen.getByRole('button', { name: 'Open navigation menu' })
+    await userEvent.click(menuButton)
+
+    const drawer = screen.getByRole('dialog', { name: 'Navigation menu' })
+    expect(within(drawer).getByRole('button', { name: 'Close navigation menu' })).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Navigation menu' })).not.toBeInTheDocument()
+    expect(menuButton).toHaveFocus()
+  })
+
+  it('closes the mobile drawer after choosing a page', async () => {
+    renderAt('/dashboard')
+    await userEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    const drawer = screen.getByRole('dialog', { name: 'Navigation menu' })
+    await userEvent.click(within(drawer).getByRole('link', { name: 'System status' }))
+    expect(screen.queryByRole('dialog', { name: 'Navigation menu' })).not.toBeInTheDocument()
+    expect(screen.getByText('Status content')).toBeInTheDocument()
+  })
+})
