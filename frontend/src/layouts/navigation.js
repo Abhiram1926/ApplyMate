@@ -1,0 +1,70 @@
+import {
+  Activity,
+  BarChart3,
+  Bot,
+  Briefcase,
+  Building2,
+  CalendarDays,
+  FileText,
+  LayoutDashboard,
+  MessagesSquare,
+  Palette,
+  ScanSearch,
+} from 'lucide-react'
+
+/*
+  Single source of truth for the sidebar.
+  - Items WITH `to` are real, working pages.
+  - Items WITHOUT `to` are planned modules: rendered disabled with a "Soon" badge.
+    When a module is built, we add its `to` and its <Route> in App.jsx, and it lights up.
+  - devOnly items are hidden in production builds.
+*/
+export const NAV_SECTIONS = [
+  {
+    title: 'Overview',
+    items: [
+      { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
+      { label: 'Analytics', icon: BarChart3, phase: 10 },
+    ],
+  },
+  {
+    title: 'Job search',
+    items: [
+      { label: 'Applications', icon: Briefcase, phase: 6 },
+      { label: 'Companies', icon: Building2, phase: 6 },
+      { label: 'Resumes', icon: FileText, phase: 7 },
+      { label: 'Calendar', icon: CalendarDays, phase: 10 },
+    ],
+  },
+  {
+    title: 'AI tools',
+    items: [
+      { label: 'Resume Analyzer', icon: ScanSearch, phase: 8 },
+      { label: 'Interview Prep', icon: MessagesSquare, phase: 9 },
+      { label: 'Career Assistant', icon: Bot, phase: 9 },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      { label: 'System status', to: '/status', icon: Activity },
+      { label: 'UI kit', to: '/ui-kit', icon: Palette, devOnly: true },
+    ],
+  },
+]
+
+export function getVisibleSections(isDev = import.meta.env.DEV) {
+  return NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => isDev || !item.devOnly),
+  })).filter((section) => section.items.length > 0)
+}
+
+// '/dashboard' -> 'Dashboard' (used by the top bar)
+export function findPageTitle(pathname) {
+  for (const section of NAV_SECTIONS) {
+    const match = section.items.find((item) => item.to && pathname.startsWith(item.to))
+    if (match) return match.label
+  }
+  return null
+}
