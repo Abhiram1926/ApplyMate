@@ -1,7 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ToastProvider from './context/ToastProvider'
+import AuthProvider from './context/AuthProvider'
+import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards'
 import AppLayout from './layouts/AppLayout'
+import AuthLayout from './layouts/AuthLayout'
 import DashboardPage from './pages/DashboardPage'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import SettingsPage from './pages/SettingsPage'
 import SystemStatusPage from './pages/SystemStatusPage'
 import UiKitPage from './pages/UiKitPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -9,23 +15,36 @@ import NotFoundPage from './pages/NotFoundPage'
 /*
   The route table.
 
-  <Route element={<AppLayout />}> has no path: it's a "layout route".
-  All routes nested inside it render INSIDE AppLayout's <Outlet />,
-  so they share the sidebar and top bar.
+  Route guards are "layout routes" without a path:
+    <Route element={<GuestRoute />}>      -> only for logged-OUT users (login, register)
+    <Route element={<ProtectedRoute />}>  -> only for logged-IN users (everything else)
+  Inside the protected group, <AppLayout /> adds the sidebar and top bar.
 */
 export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="status" element={<SystemStatusPage />} />
-            {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route element={<GuestRoute />}>
+              <Route element={<AuthLayout />}>
+                <Route path="login" element={<LoginPage />} />
+                <Route path="register" element={<RegisterPage />} />
+              </Route>
+            </Route>
+
+            <Route element={<ProtectedRoute />}>
+              <Route element={<AppLayout />}>
+                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="status" element={<SystemStatusPage />} />
+                {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Route>
+          </Routes>
+        </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
   )

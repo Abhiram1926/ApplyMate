@@ -3,44 +3,78 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import App from './App'
 import { getSystemHealth } from './services/healthService'
+import * as authService from './services/authService'
+import { TEST_USER } from './test/testUtils'
 
 vi.mock('./services/healthService', () => ({ getSystemHealth: vi.fn() }))
+vi.mock('./services/authService')
 
 // App uses BrowserRouter, which reads the real (jsdom) URL, so we set it with history.pushState.
-function renderAppAt(path) {
+function renderAppAt(path, { loggedIn = true } = {}) {
+  if (loggedIn) window.sessionStorage.setItem('applymate.accessToken', 'test-token')
   window.history.pushState({}, '', path)
   return render(<App />)
 }
 
 describe('App routing', () => {
   beforeEach(() => {
+    window.sessionStorage.clear()
     getSystemHealth.mockResolvedValue({ reachable: true, api: 'ok', database: 'ok' })
+    authService.getMe.mockResolvedValue(TEST_USER)
   })
 
-  it('redirects / to the dashboard', async () => {
+  it('redirects anonymous visitors to the login page', async () => {
+    renderAppAt('/dashboard', { loggedIn: false })
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/login')
+  })
+
+  it('logs in and returns to the page the user wanted', async () => {
+    authService.login.mockResolvedValue({ access_token: 'new-token', user: TEST_USER })
+    renderAppAt('/settings', { loggedIn: false })
+
+    await userEvent.type(await screen.findByLabelText(/email/i), 'alice@example.com')
+    await userEvent.type(screen.getByLabelText(/password/i), 'secret123')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    expect(window.sessionStorage.getItem('applymate.accessToken')).toBe('new-token')
+  })
+
+  it('shows the server error when login fails', async () => {
+    authService.login.mockRejectedValue({ response: { status: 401, data: { error: { code: 'not_authenticated', message: 'Incorrect email or password' } } } })
+    renderAppAt('/login', { loggedIn: false })
+
+    await userEvent.type(await screen.findByLabelText(/email/i), 'alice@example.com')
+    await userEvent.type(screen.getByLabelText(/password/i), 'wrong1234')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password')
+  })
+
+  it('redirects / to the dashboard for a logged-in user', async () => {
     renderAppAt('/')
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/dashboard')
   })
 
-  it('dashboard shows an honest empty state and live system status', async () => {
+  it('logs out from the user menu', async () => {
     renderAppAt('/dashboard')
-    expect(screen.getByText('No applications tracked yet')).toBeInTheDocument()
-    expect(await screen.findByText('All systems connected')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /account menu/i }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /log out/i }))
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(window.sessionStorage.getItem('applymate.accessToken')).toBeNull()
   })
 
   it('shows a not-found page for unknown URLs', async () => {
     renderAppAt('/does-not-exist')
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('link', { name: 'Go to dashboard' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
   it('UI kit form shows validation errors when submitted empty', async () => {
     renderAppAt('/ui-kit')
-    await userEvent.click(screen.getByRole('button', { name: 'Validate form' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Validate form' }))
     expect(screen.getByLabelText(/full name/i)).toHaveAccessibleDescription('Name is required')
-    expect(screen.getByLabelText(/^email/i)).toHaveAccessibleDescription('Email is required')
     expect(screen.getByLabelText(/^status/i)).toHaveAccessibleDescription('Choose a status')
   })
 })

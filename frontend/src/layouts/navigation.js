@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   MessagesSquare,
   Palette,
+  Settings,
   ScanSearch,
 } from 'lucide-react'
 
@@ -45,8 +46,9 @@ export const NAV_SECTIONS = [
     ],
   },
   {
-    title: 'System',
+    title: 'Account',
     items: [
+      { label: 'Settings', to: '/settings', icon: Settings },
       { label: 'System status', to: '/status', icon: Activity },
       { label: 'UI kit', to: '/ui-kit', icon: Palette, devOnly: true },
     ],

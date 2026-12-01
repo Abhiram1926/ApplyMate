@@ -1,10 +1,11 @@
 import { Menu } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { findPageTitle } from './navigation'
+import UserMenu from './UserMenu'
 
 /*
   Sticky bar above every page. On small screens it shows the menu button
-  that opens the sidebar drawer. The user menu (avatar, logout) is added in Phase 5.
+  that opens the sidebar drawer. On the right: the user menu (settings, log out).
 */
 export default function Topbar({ onOpenMenu, menuButtonRef }) {
   const { pathname } = useLocation()
@@ -33,6 +34,10 @@ export default function Topbar({ onOpenMenu, menuButtonRef }) {
           </>
         )}
       </p>
+
+      <div className="ml-auto">
+        <UserMenu />
+      </div>
     </header>
   )
 }

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (register all tables)
 from app.core.config import get_settings
+from app.core.rate_limit import limiter
 from app.database.base import Base
 from app.database.session import get_db
 from app.main import app
@@ -76,3 +77,31 @@ def client(db_session) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    """Each test starts with fresh rate-limit counters."""
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+def register(client: TestClient, email: str = "alice@example.com", password: str = "secret123", name: str = "Alice"):
+    response = client.post("/api/v1/auth/register", json={"email": email, "password": password, "full_name": name})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+@pytest.fixture
+def auth_headers(client) -> dict:
+    """Headers for a freshly registered user "alice"."""
+    token = register(client)["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def other_auth_headers(client) -> dict:
+    """Headers for a SECOND user "bob", used to prove users can't see each other's data."""
+    token = register(client, email="bob@example.com", name="Bob")["access_token"]
+    return {"Authorization": f"Bearer {token}"}

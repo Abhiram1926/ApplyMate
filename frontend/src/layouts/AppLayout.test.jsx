@@ -2,10 +2,12 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AppLayout from './AppLayout'
+import { TestProviders } from '../test/testUtils'
 
 // MemoryRouter = a router that keeps the URL in memory, perfect for tests.
 function renderAt(path) {
   return render(
+    <TestProviders>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<AppLayout />}>
@@ -13,7 +15,8 @@ function renderAt(path) {
           <Route path="status" element={<p>Status content</p>} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </TestProviders>,
   )
 }
 
