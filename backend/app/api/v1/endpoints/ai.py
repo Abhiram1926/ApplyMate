@@ -14,9 +14,22 @@ from fastapi import APIRouter, Depends, Query, status
 from app.api.deps import AIRateLimit, CurrentUser, DbSession
 from app.core.config import get_settings
 from app.models.enums import AnalysisType
-from app.schemas.ai import AIStatus, AnalysisRead, AnalysisRequest, AnalysisSummary
+from app.schemas.ai import (
+    AIStatus,
+    AnalysisRead,
+    AnalysisRequest,
+    AnalysisSummary,
+    ChatMessageRead,
+    ChatRequest,
+    ChatResponse,
+    ChatSessionRead,
+    ChatSessionRename,
+    ChatSessionSummary,
+    EvaluateAnswerRequest,
+    InterviewQuestionsRequest,
+)
 from app.schemas.common import Page, Pagination
-from app.services.ai import analysis_service
+from app.services.ai import analysis_service, chat_service, interview_service
 from app.services.ai.provider import AIProvider, get_ai_provider
 
 router = APIRouter(prefix="/ai", tags=["AI"])
@@ -47,6 +60,52 @@ def resume_analysis(request: AnalysisRequest, user: CurrentUser, db: DbSession, 
 def job_match(request: AnalysisRequest, user: CurrentUser, db: DbSession, provider: Provider):
     analysis, cached = analysis_service.run_analysis(db, user, provider, request, AnalysisType.JOB_MATCH)
     return _read(analysis, cached)
+
+
+@router.post("/interview-questions", response_model=AnalysisRead, dependencies=[AIRateLimit])
+def interview_questions(request: InterviewQuestionsRequest, user: CurrentUser, db: DbSession, provider: Provider):
+    return _read(interview_service.generate_questions(db, user, provider, request), cached=False)
+
+
+@router.post("/evaluate-answer", response_model=AnalysisRead, dependencies=[AIRateLimit])
+def evaluate_answer(request: EvaluateAnswerRequest, user: CurrentUser, db: DbSession, provider: Provider):
+    return _read(interview_service.evaluate_answer(db, user, provider, request), cached=False)
+
+
+# ---------- career assistant ----------
+
+
+@router.post("/chat", response_model=ChatResponse, dependencies=[AIRateLimit])
+def chat(request: ChatRequest, user: CurrentUser, db: DbSession, provider: Provider):
+    session, user_message, assistant_message = chat_service.send_message(db, user, provider, request)
+    return ChatResponse(
+        session=ChatSessionSummary.model_validate(session),
+        user_message=ChatMessageRead.model_validate(user_message),
+        assistant_message=ChatMessageRead.model_validate(assistant_message),
+    )
+
+
+@router.get("/chat/sessions", response_model=list[ChatSessionSummary])
+def list_chat_sessions(user: CurrentUser, db: DbSession):
+    return chat_service.list_sessions(db, user)
+
+
+@router.get("/chat/sessions/{session_id}", response_model=ChatSessionRead)
+def get_chat_session(session_id: uuid.UUID, user: CurrentUser, db: DbSession):
+    return chat_service.get_session(db, user, session_id)
+
+
+@router.put("/chat/sessions/{session_id}", response_model=ChatSessionSummary)
+def rename_chat_session(session_id: uuid.UUID, data: ChatSessionRename, user: CurrentUser, db: DbSession):
+    return chat_service.rename_session(db, user, session_id, data.title)
+
+
+@router.delete("/chat/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_chat_session(session_id: uuid.UUID, user: CurrentUser, db: DbSession):
+    chat_service.delete_session(db, user, session_id)
+
+
+# ---------- history ----------
 
 
 @router.get("/analyses", response_model=Page[AnalysisSummary])

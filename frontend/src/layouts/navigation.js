@@ -41,8 +41,8 @@ export const NAV_SECTIONS = [
     title: 'AI tools',
     items: [
       { label: 'Resume Analyzer', to: '/ai/analyzer', icon: ScanSearch },
-      { label: 'Interview Prep', icon: MessagesSquare, phase: 9 },
-      { label: 'Career Assistant', icon: Bot, phase: 9 },
+      { label: 'Interview Prep', to: '/ai/interview-prep', icon: MessagesSquare },
+      { label: 'Career Assistant', to: '/ai/assistant', icon: Bot },
     ],
   },
   {

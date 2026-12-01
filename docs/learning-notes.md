@@ -878,3 +878,72 @@ The frontend shows the message, and a banner explains how to configure the key.
 ### I. Practice tasks
 1. **Easy:** show the total tokens used by each analysis in the result header (the field is already in the API response).
 2. **Medium:** add a "Compare resumes" option that runs the same JD against two resumes and shows both scores side by side. Reuse `runAnalysis` twice.
+
+---
+
+## Phase 9 – Interview preparation and AI career assistant
+
+### A. What are we building?
+- **Interview Prep:** choose a role, level and category (JavaScript, React, Python, FastAPI, SQL, Full Stack, HR, Project-based), optionally tailored to a saved job. Generate questions with difficulty, model answers and key points. Then type your own answer and get a 1–10 score, strengths, improvements and an improved version.
+- **Career Assistant:** a chat with stored conversations. It can optionally see a short summary of *your* applications.
+
+### B. Why?
+Practice with feedback is the fastest way to improve at interviews. A chat assistant answers the many small questions that come up during a job search.
+
+### C. Technologies
+The same provider layer as Phase 8. `generate_json` handles questions and feedback; `generate_text` handles multi-turn chat (Gemini `Content` objects with roles `user` and `model`). The chat tables store history.
+
+### D. Files
+Backend: `services/ai/interview_service.py`, `services/ai/chat_service.py`, new endpoints in `endpoints/ai.py`, chat schemas in `schemas/ai.py`, `tests/test_ai_interview_chat.py` (8 tests).
+
+Frontend: `pages/InterviewPrepPage.jsx`, `pages/CareerAssistantPage.jsx`, `components/ai/FormattedText.jsx`, `pages/Phase9Pages.test.jsx` (8 tests).
+
+### E. Code explained
+
+**1. How chat memory works.** An LLM has no memory between calls. "Memory" means sending the conversation each time:
+```python
+turns = [ChatTurn(role="user"|"model", text=...) for the last 20 messages]
+provider.generate_text(system=SYSTEM_PROMPT, turns=turns)
+```
+We cap history at 20 messages, so token usage (cost) can't grow forever.
+
+**2. User context, minimal and opt-in.** With the checkbox on, the system prompt gets a short summary:
+- target role,
+- counts per status,
+- the last 10 "title at company (status)".
+
+It never includes notes, resumes or contact details, and it's built only from *your* rows. A test checks that Bob's company and your private notes never appear.
+
+**3. No half conversations.** The user message is saved, the AI is called, and if the AI fails we `rollback()`. The question isn't stored without an answer, and the frontend puts your text back in the input box.
+
+**4. A timestamp bug we prevented.** PostgreSQL `now()` returns the **transaction start time**. The question and the answer are inserted in one transaction, so both would get the same `created_at` and their order would be random. Chat messages now get a Python-side `datetime.now(UTC)` default with microsecond precision. A test checks the exact order of four messages.
+
+**5. Never trust model numbers.** Feedback asks for a score of 1–10. If the model returns 42, we clamp it to 10. Questions are trimmed to the requested count.
+
+**6. Fresh practice, no caching.** Analyses are cached (same input → same answer), but question sets are intentionally *not*. Asking again should give new questions.
+
+**7. Safe rendering of AI text (XSS).** AI replies contain Markdown (`**bold**`, `- lists`). Converting them to HTML and using `dangerouslySetInnerHTML` would let `<script>` in a reply run in your browser. `FormattedText` instead splits the text into React elements, and React escapes all text. A test feeds `<script>` and checks that it's shown as text, not executed.
+
+**8. Optimistic chat UX.** Your message appears immediately (marked pending), a "Thinking…" indicator shows, and on success the pending bubble is replaced by the saved messages from the server. Enter sends; Shift+Enter makes a new line.
+
+### F. Flow: sending a chat message
+Type + Enter → pending bubble → `POST /ai/chat {session_id?, message, include_job_search_context}` → auth + AI rate limit → `get_owned` session (or create one titled from the first line) → save the user message → load the last 20 messages → build the system prompt (+ context) → Gemini → save the assistant message, bump `updated_at` → commit → response → replace the pending bubble, refresh the session list.
+
+### G. Testing
+- `pytest tests/test_ai_interview_chat.py -v`.
+- `npm test`.
+- Manually, with `GEMINI_API_KEY` set:
+  1. Generate React questions and answer one to get feedback.
+  2. Start a chat, refresh the page and reopen it from the sidebar.
+  3. Turn the context checkbox off and ask "what's my job search status?".
+
+### H. Interview questions
+1. **How does a chatbot "remember" earlier messages?** The server stores messages and resends the recent history on each request. The model itself is stateless.
+2. **How do you keep chat costs bounded?** Cap the history window, cap the message length and max output tokens, and rate-limit per user.
+3. **Why not render AI Markdown with `innerHTML`?** It allows XSS: model output is untrusted input. I render it as React elements, which escapes all text.
+4. **How do you handle AI failures in a chat?** Roll back the partial save, return a friendly error, and restore the user's draft in the UI.
+5. **What user data does the assistant see?** Only an opt-in summary of the user's own applications (titles, companies, statuses), never notes, resumes or contact details.
+
+### I. Practice tasks
+1. **Easy:** add a "Copy" button to assistant messages using `navigator.clipboard.writeText`.
+2. **Medium:** add a "Regenerate" button for the last assistant reply. Backend: delete the last assistant message in the session and call the AI again with the same history.

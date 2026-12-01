@@ -1,6 +1,7 @@
 import uuid
+from datetime import UTC, datetime
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -24,6 +25,13 @@ class ChatSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 class ChatMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "chat_messages"
+
+    # Override: PostgreSQL's now() is the TRANSACTION start time, so a question and its answer
+    # saved in one transaction would get identical timestamps and an unstable order.
+    # A Python-side default gives each message its own microsecond-precise time.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now(), nullable=False
+    )
 
     session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_sessions.id", ondelete="CASCADE"), index=True)
     role: Mapped[ChatRole] = mapped_column(enum_column(ChatRole, "chat_role"))
