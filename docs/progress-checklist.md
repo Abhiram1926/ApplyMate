@@ -56,10 +56,12 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] 12 backend tests with generated PDFs; 6 frontend tests
 
 ## Phase 8 – AI resume analyzer & job match
-- [ ] `ai_service.py` (google-genai, structured JSON output, Pydantic validation)
-- [ ] Timeouts, rate-limit/429 handling, token usage stored
-- [ ] Results saved in `ai_analyses`; analysis UI with score explanation and disclaimer
-- [ ] Tests with mocked Gemini responses
+- [x] AI provider layer (google-genai, structured JSON output, Pydantic validation, 1 retry)
+- [x] Timeouts, 429/404/401 translation, per-user AI rate limit, token usage stored, result caching
+- [x] PII redaction + input truncation; grounding/anti-injection prompts; transparent formula-based score
+- [x] Results saved in `ai_analyses`; analyzer UI with score explanation, history and disclaimer
+- [x] 18 backend tests with a fake provider; 5 frontend tests
+- [ ] Live Gemini check (needs your GEMINI_API_KEY in backend/.env)
 
 ## Phase 9 – Interview prep & AI career assistant
 - [ ] Question generation by role / level / category; answer evaluation

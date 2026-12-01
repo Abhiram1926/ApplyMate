@@ -767,3 +767,114 @@ Choose file → client pre-check → `FormData` → `POST /resumes` (multipart) 
 ### I. Practice tasks
 1. **Easy:** show the number of words in each resume's extracted text on its card.
 2. **Medium:** add a "Replace file" action that uploads a new PDF into an existing resume record, keeping its title and default flag. Reuse `validate_and_extract`.
+
+---
+
+## Phase 8 – Gemini AI resume analyzer and job match
+
+### A. What are we building?
+Two AI features:
+- **Resume analysis:** keywords, matching and missing skills, relevant experience, project relevance, improvement suggestions and study topics.
+- **Job match:** each job requirement marked met, partial or missing, with evidence, project ideas, improvements and interview topics.
+
+Both show an **estimated match score** with a transparent explanation. Results are saved and listed in a history.
+
+### B. Why?
+Tailoring a resume to each job is slow. AI can quickly point out gaps and suggestions. It's advice, though, not a hiring decision, so the score is explained and clearly labelled as a heuristic.
+
+### C. Technologies
+- **Google Gen AI SDK** (`google-genai`): `client.models.generate_content(...)`.
+- **Structured output:** `response_mime_type="application/json"` plus `response_schema=<Pydantic model>` force the model to answer in our JSON shape.
+- **Pydantic** validates that answer before we trust or store it.
+- **PostgreSQL JSONB** stores the result.
+
+### D. Files
+Backend (`app/services/ai/`):
+- `provider.py`: the only file that calls Gemini (timeouts, error translation, token usage, one retry on invalid JSON).
+- `schemas.py`: AI response shapes plus **our** scoring functions.
+- `prompts.py`: system prompts with grounding rules.
+- `privacy.py`: redaction and truncation.
+- `errors.py`: friendly AI errors.
+- `analysis_service.py`: input resolution, caching, storage.
+
+Also: `schemas/ai.py`, `endpoints/ai.py`, `tests/fake_ai.py`, `tests/test_ai_analysis.py` (18 tests).
+
+Frontend: `services/aiService.js`, `components/ai/ScoreGauge.jsx`, `AnalysisResult.jsx`, `AIStatusBanner.jsx`, `pages/AIAnalyzerPage.jsx` + test. The application detail page gains an "Analyze with AI" button.
+
+### E. Code explained
+
+**1. The provider pattern.** All Gemini calls go through `GeminiProvider`. Endpoints receive it via `Depends(get_ai_provider)`. Tests replace it with `FakeAIProvider` (`app.dependency_overrides`), so the test suite never calls Google: it's fast, free and predictable. The fake also records what we *sent*, so tests can assert that emails were redacted.
+
+**2. Structured output plus validation.**
+```python
+config = GenerateContentConfig(response_mime_type="application/json", response_schema=ResumeAnalysisAI, temperature=0.2)
+data = ResumeAnalysisAI.model_validate_json(response.text)
+```
+Never trust model output blindly. If validation fails, we retry once, then return a 502 "unexpected answer". Nothing invalid is ever stored. Low temperature means more consistent, less "creative" answers.
+
+**3. Our code computes the score, not the AI.** The model only classifies each keyword (importance; found or not found). The score is a formula:
+```
+score = 100 × Σ weight(found keywords) / Σ weight(all keywords)     weights: high 3, medium 2, low 1
+```
+Job match: must-haves count double, and "partial" earns half credit. This is explainable ("5 of 9 weighted points"), consistent, and you can defend it in an interview. A number the AI simply invents is none of those.
+
+**4. Honesty rules (prompts).** "Base every statement ONLY on the resume… never invent experience… suggestions must improve presentation or learning, never fake." The disclaimer is stored with every result: *not an ATS score, not a hiring decision*.
+
+**5. Prompt-injection defence.** Resume and job text are wrapped in `<resume>` / `<job_description>` tags, and the system prompt says text inside them is data, not instructions. A job ad containing "ignore previous instructions" shouldn't change the model's behavior.
+
+**6. Privacy.** Before sending, `prepare_text` removes emails, phone numbers and links, and caps the length at `AI_MAX_INPUT_CHARS`. The AI needs your skills, not your contact details. The tests check that the redaction works.
+
+**7. Cost control.**
+- **Caching:** `input_hash = sha256(type | resume file hash | normalized JD | model)`. Identical requests return the stored result (`cached: true`) without calling the AI. "Re-run" sends `force: true`.
+- **Validation first:** bad input (no resume, a short JD) fails *before* any AI call. A test asserts zero calls.
+- **Per-user AI rate limit:** 10/min.
+- **Token usage:** prompt, output and total tokens are stored on every result.
+
+**8. Error handling.** Gemini errors are translated without leaking the provider's raw messages:
+
+| Problem | Our response |
+|---|---|
+| 429 quota | 429 `ai_rate_limited` (with `Retry-After`) |
+| 404 model | 503 "model not available, check GEMINI_MODEL" |
+| 401/403 | 503 "check GEMINI_API_KEY" |
+| timeout | 503 `ai_timeout` |
+| no key | 503 `ai_not_configured` |
+
+The frontend shows the message, and a banner explains how to configure the key.
+
+### F. Flow: "Analyze"
+1. The React form sends `POST /ai/resume-analysis {resume_id, application_id?, job_description?}` with a 90 s timeout.
+2. FastAPI: auth → AI rate limit → `get_ai_provider` (503 if no key) → `resolve_inputs` (owned resume with text, owned application, JD ≥ 50 chars).
+3. Compute `input_hash`. A cached result is returned immediately.
+4. Redact and truncate → build the prompt → Gemini structured JSON → Pydantic validation.
+5. `keyword_score()` → INSERT into `ai_analyses` (result JSONB, score, tokens) → response.
+6. React renders the gauge, the "How this score was calculated" box, the lists and the disclaimer, and refreshes the history.
+
+### G. Testing
+- `pytest tests/test_ai_analysis.py -v` covers:
+  - scoring math,
+  - redaction,
+  - caching,
+  - input errors with zero AI calls,
+  - provider errors mapped to friendly responses,
+  - not-configured,
+  - the AI rate limit,
+  - privacy across users,
+  - Gemini error translation.
+- `npm test` covers the analyzer page: validation, results and explanation, saved-description mode and error display.
+- **Using real Gemini:**
+  1. Create a key in Google AI Studio.
+  2. Put `GEMINI_API_KEY=...` in `backend/.env` and restart the backend.
+  3. Upload a resume and run an analysis.
+  4. Check the free-tier limits on Google's site. They change, so don't assume free access forever.
+
+### H. Interview questions
+1. **How do you get reliable JSON from an LLM?** Use structured output with a schema, validate the response with Pydantic, retry once on failure, and never store unvalidated output.
+2. **How is the match score calculated, and is it objective?** The AI classifies requirements, and my code computes a weighted percentage. It's a transparent heuristic, not an ATS score or a hiring decision, and the UI says so.
+3. **How do you test code that calls an AI API?** Put the AI behind a provider interface, inject it with FastAPI dependencies, and use a fake provider in tests. This also lets me assert exactly what was sent.
+4. **How do you control AI cost?** Cache identical requests, validate inputs before calling, cap input length, rate-limit per user and track token usage.
+5. **What privacy steps did you take?** The API key stays server-side. Contact details are redacted before sending. Data is scoped per user. Before production you also review the provider's data-retention terms.
+
+### I. Practice tasks
+1. **Easy:** show the total tokens used by each analysis in the result header (the field is already in the API response).
+2. **Medium:** add a "Compare resumes" option that runs the same JD against two resumes and shows both scores side by side. Reuse `runAnalysis` twice.
