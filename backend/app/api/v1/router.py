@@ -1,0 +1,12 @@
+"""Collects every v1 endpoint module into one router.
+
+main.py mounts this router under /api/v1, so `health.router`'s "/health"
+becomes "/api/v1/health". New modules (auth, applications, ...) get added here.
+"""
+
+from fastapi import APIRouter
+
+from app.api.v1.endpoints import health
+
+api_router = APIRouter()
+api_router.include_router(health.router, tags=["Health"])

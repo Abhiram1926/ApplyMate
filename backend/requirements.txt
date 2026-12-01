@@ -1,0 +1,26 @@
+# --- Web framework ---
+fastapi>=0.115
+uvicorn[standard]>=0.32        # ASGI server that actually runs the FastAPI app
+python-multipart>=0.0.18       # needed by FastAPI to receive file uploads / form data
+
+# --- Configuration & validation ---
+pydantic>=2.9
+pydantic-settings>=2.6         # reads settings from environment variables / .env
+email-validator>=2.2           # lets Pydantic validate EmailStr fields
+
+# --- Database ---
+sqlalchemy>=2.0.36             # ORM: Python classes <-> PostgreSQL tables
+alembic>=1.14                  # database migrations (versioned schema changes)
+psycopg[binary]>=3.2           # PostgreSQL driver (psycopg 3)
+
+# --- Security ---
+pyjwt>=2.10                    # create / verify JWT access tokens
+argon2-cffi>=23.1              # Argon2 password hashing
+
+# --- AI & documents ---
+google-genai>=1.0              # official Google Gen AI SDK (Gemini)
+pymupdf>=1.25                  # PDF text extraction
+
+# --- Testing ---
+pytest>=8.3
+httpx>=0.28                    # used by FastAPI's TestClient
