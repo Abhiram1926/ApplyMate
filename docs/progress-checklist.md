@@ -38,16 +38,16 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Shared schemas (ORMModel, Page[T]); per-resource schemas are added with each module
 
 ## Phase 5 – Authentication & authorization
-- [ ] Argon2 hashing, register / login / me, JWT
-- [ ] `get_current_user` dependency, protected routes
-- [ ] Frontend: AuthContext, login/register pages, ProtectedRoute
-- [ ] Login rate limiting; auth + authorization tests
+- [x] Argon2 hashing, register / login / me / profile / change password / delete account, JWT
+- [x] `get_current_user` dependency (`CurrentUser`), protected routes
+- [x] Frontend: AuthProvider, interceptors, login/register/settings pages, route guards, user menu
+- [x] Login/register rate limiting; 17 backend auth tests, 13 new frontend tests
 
 ## Phase 6 – Applications & companies
-- [ ] CRUD + search, filter by status, sort by date, pagination
-- [ ] Data table + Kanban board, detail view, status updates
-- [ ] Company CRUD, recruiter contacts, linked applications
-- [ ] Ownership tests (user A can't read user B's data)
+- [x] CRUD + search, filter by status, sort (6 fields), pagination
+- [x] Data table + Kanban board (optimistic status moves), detail view, status updates
+- [x] Company CRUD, recruiter contacts, linked applications, get-or-create by name
+- [x] Ownership tests (user A can't read/modify user B's data); URL validation hardening
 
 ## Phase 7 – Resumes
 - [ ] PDF upload (size limit, magic-byte check, safe random filenames, private storage)

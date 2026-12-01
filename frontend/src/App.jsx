@@ -5,6 +5,10 @@ import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards'
 import AppLayout from './layouts/AppLayout'
 import AuthLayout from './layouts/AuthLayout'
 import DashboardPage from './pages/DashboardPage'
+import ApplicationsPage from './pages/ApplicationsPage'
+import ApplicationDetailPage from './pages/ApplicationDetailPage'
+import CompaniesPage from './pages/CompaniesPage'
+import CompanyDetailPage from './pages/CompanyDetailPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SettingsPage from './pages/SettingsPage'
@@ -37,6 +41,10 @@ export default function App() {
               <Route element={<AppLayout />}>
                 <Route index element={<Navigate to="/dashboard" replace />} />
                 <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="applications" element={<ApplicationsPage />} />
+                <Route path="applications/:id" element={<ApplicationDetailPage />} />
+                <Route path="companies" element={<CompaniesPage />} />
+                <Route path="companies/:id" element={<CompanyDetailPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="status" element={<SystemStatusPage />} />
                 {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}

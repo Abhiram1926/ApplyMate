@@ -619,3 +619,78 @@ Adding `user: CurrentUser` to any endpoint protects it. From Phase 6 on, every q
 ### I. Practice tasks
 1. **Easy:** add a "Show password" toggle (eye icon) to the login password input.
 2. **Medium:** add `last_login_at` (timestamptz, nullable) to `User`: a migration, set it in `authenticate()`, return it in `UserRead`, and display it on the Settings page.
+
+---
+
+## Phase 6 – Job application tracker and company management
+
+### A. What are we building?
+Full CRUD (Create, Read, Update, Delete) for applications and companies: a searchable, filterable, sortable, paginated table; a Kanban board; detail pages; add/edit forms; and status changes.
+
+### B. Why?
+This is the core of ApplyMate. Every other module (AI analysis, interviews, analytics) builds on applications.
+
+### C. Technologies
+SQLAlchemy queries (`select`, `join`, `ilike`, `in_`, correlated subqueries), FastAPI query parameters (including lists like `?status=a&status=b`), React Router URL params (`useParams`), debounced search, optimistic UI updates.
+
+### D. Files
+Backend: `schemas/common.py` (`CleanInput`, `validate_http_url`), `schemas/company.py`, `schemas/application.py`, `services/ownership.py` (**`get_owned`**), `services/company_service.py`, `services/application_service.py`, `endpoints/companies.py`, `endpoints/applications.py`, `tests/test_applications.py`, `tests/test_schemas.py`.
+
+Frontend: `services/applicationsService.js`, `companiesService.js`, `hooks/useApiQuery.js`, `useDebounce.js`, `utils/format.js`, `components/common/Pagination.jsx`, `components/applications/ApplicationFormModal.jsx`, `ApplicationsBoard.jsx`, `StatusSelect.jsx`, `components/companies/CompanyFormModal.jsx`, `pages/ApplicationsPage.jsx`, `ApplicationDetailPage.jsx`, `CompaniesPage.jsx`, `CompanyDetailPage.jsx`, plus tests.
+
+New folder `components/companies/`: company-specific components, following the per-feature folder pattern.
+
+### E. Code explained
+
+**1. `get_owned`: authorization in one line.**
+```python
+select(model).where(model.id == object_id, model.user_id == user.id)
+```
+Both conditions go into the same SQL query. If the row belongs to someone else, it simply isn't found → **404**. We return 404 rather than 403 so we don't even confirm the id exists. Every get, update and delete uses it, and list queries always add `.where(X.user_id == user.id)`.
+
+**2. Never trust ids from the client.** When creating an application with `company_id`, we load that company *through `get_owned`*. Otherwise Bob could attach his application to Alice's company. There's a test for exactly this.
+
+**3. SQL injection protection.** `Company.name.ilike(f"%{search}%")`: SQLAlchemy sends the pattern as a **bound parameter** (`ILIKE %(param)s`), never pasted into the SQL text. Sort columns come from a fixed dictionary (`SORT_COLUMNS`) chosen by an enum, so a user can't sort by `password_hash`. The test `sort=password_hash` gets 422.
+
+**4. Counting applications per company** with a correlated subquery:
+```sql
+SELECT companies.*, (SELECT count(*) FROM job_applications WHERE company_id = companies.id) AS application_count ...
+```
+One query instead of N+1 queries (one per company).
+
+**5. `CleanInput`.** It trims every string and turns `""` into `None` before validation, so `"   "` as a job title fails `min_length=1`, and empty optional fields are stored as NULL.
+
+**6. URL validation, a security catch.** At first, `javascript:alert(1)` passed: we prefixed `https://` and the result looked like a valid URL. Since `job_url` is rendered as a clickable link, the validator now rejects every non-web scheme and requires a real hostname. On the frontend, external links also use `rel="noopener noreferrer"`.
+
+**7. Get-or-create company.** Typing "acme" when "Acme" exists reuses the existing company (case-insensitive lookup). The unique index backs this up.
+
+**8. Frontend data loading with `useApiQuery`.** It ignores stale responses (fast typing), supports `reload({silent: true})`, and exposes `setData` for instant updates.
+
+**9. Optimistic UI on the Kanban board.** The card moves *immediately*, then the PATCH request is sent. If it fails, the card moves back and an error toast appears. The UI feels instant without lying about failures (tested).
+
+**10. Debounced search.** `useDebounce(search, 300)` waits until typing pauses, so one request goes out instead of one per keystroke.
+
+**11. One form for create and edit.** `ApplicationFormModal` converts between API shape (snake_case, nulls) and form shape (camelCase, empty strings) with `toFormValues` / `toPayload`.
+
+### F. Flow: changing status on the board
+Select "Interview" → `handleStatusChange` → `setData` moves the card → `PATCH /applications/{id}/status {"status":"interview"}` → FastAPI validates the enum → `get_owned` (404 if not yours) → UPDATE → 200 → success toast. (On error: revert and an error toast.)
+
+### G. Testing
+- Backend: `pytest tests/test_applications.py -v`. It covers CRUD, validation, search/filter/sort/pagination, the company rules (unique, can't delete with applications) and **cross-user isolation**.
+- Frontend: `npm test`. It covers the list, empty state, filter and sort parameters, board moves and their revert, and form validation and payload.
+- Manually:
+  1. Log in as the demo user. You'll see 2 sample applications.
+  2. Add one with a new company name.
+  3. Switch to **Board** and move a card.
+  4. Open a company and try to delete it while it still has applications.
+
+### H. Interview questions
+1. **How do you make sure users only see their own data?** Every query is filtered by `user_id = current_user.id`, and single-row access goes through a `get_owned` helper that returns 404 for other users' rows. Automated tests log in as two users and try every endpoint across accounts.
+2. **Why 404 instead of 403 for other users' resources?** 403 confirms the resource exists. 404 reveals nothing, which prevents enumeration.
+3. **How do you prevent SQL injection?** The ORM uses parameterized queries. User input is never concatenated into SQL. Sort fields come from a whitelist enum.
+4. **What is optimistic UI?** Updating the screen before the server confirms, then rolling back on error. It's used for quick actions that rarely fail, like status changes.
+5. **Offset pagination: pros and cons?** It's simple and supports "page 5 of 10". It gets slow on huge tables, and rows can shift between pages if data changes. Cursor (keyset) pagination solves both but can't jump to an arbitrary page.
+
+### I. Practice tasks
+1. **Easy:** add a "Clear filters" button on the Applications page that resets search, status and sort.
+2. **Medium:** add a `GET /applications/export.csv` endpoint (use Python's `csv` module and a `StreamingResponse`) and a "Export CSV" button. Remember ownership!

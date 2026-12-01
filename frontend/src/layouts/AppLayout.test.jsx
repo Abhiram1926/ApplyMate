@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AppLayout from './AppLayout'
+import { NAV_SECTIONS } from './navigation'
 import { TestProviders } from '../test/testUtils'
 
 // MemoryRouter = a router that keeps the URL in memory, perfect for tests.
@@ -33,11 +34,13 @@ describe('AppLayout', () => {
     expect(screen.getByText('Status content')).toBeInTheDocument()
   })
 
-  it('renders planned modules as disabled items, not links', () => {
+  it('renders planned modules (if any remain) as disabled items, not links', () => {
     renderAt('/dashboard')
-    expect(screen.queryByRole('link', { name: /applications/i })).not.toBeInTheDocument()
-    const planned = screen.getByText('Applications').closest('[aria-disabled="true"]')
-    expect(planned).toHaveAttribute('title', 'Coming in Phase 6')
+    const planned = NAV_SECTIONS.flatMap((section) => section.items).filter((item) => !item.to)
+    for (const item of planned) {
+      expect(screen.queryByRole('link', { name: item.label })).not.toBeInTheDocument()
+      expect(screen.getByText(item.label).closest('[aria-disabled="true"]')).toHaveAttribute('title', `Coming in Phase ${item.phase}`)
+    }
   })
 
   it('opens the mobile drawer and closes it with Escape, returning focus', async () => {

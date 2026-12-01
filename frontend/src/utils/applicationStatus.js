@@ -12,6 +12,16 @@ export const APPLICATION_STATUSES = [
   { value: 'withdrawn', label: 'Withdrawn', tone: 'warning' },
 ]
 
+export const WORK_MODES = [
+  { value: 'onsite', label: 'On-site' },
+  { value: 'remote', label: 'Remote' },
+  { value: 'hybrid', label: 'Hybrid' },
+]
+
+export function workModeLabel(value) {
+  return WORK_MODES.find((mode) => mode.value === value)?.label ?? '-'
+}
+
 export function getStatusMeta(value) {
   return APPLICATION_STATUSES.find((status) => status.value === value) ?? { value, label: value, tone: 'neutral' }
 }

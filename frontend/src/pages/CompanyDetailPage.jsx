@@ -1,0 +1,138 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Briefcase, ExternalLink, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
+import PageHeader from '../components/common/PageHeader'
+import { Card, CardBody, CardHeader } from '../components/common/Card'
+import Button from '../components/common/Button'
+import Spinner from '../components/common/Spinner'
+import Alert from '../components/common/Alert'
+import EmptyState from '../components/common/EmptyState'
+import ConfirmDialog from '../components/common/ConfirmDialog'
+import DataTable from '../components/common/DataTable'
+import { StatusBadge } from '../components/common/Badge'
+import CompanyFormModal from '../components/companies/CompanyFormModal'
+import { DetailItem } from './ApplicationDetailPage'
+import { useApiQuery } from '../hooks/useApiQuery'
+import { useToast } from '../hooks/useToast'
+import { deleteCompany, getCompany } from '../services/companiesService'
+import { getErrorMessage } from '../utils/apiError'
+import { formatDate } from '../utils/format'
+
+const APPLICATION_COLUMNS = [
+  {
+    key: 'job_title',
+    header: 'Role',
+    render: (row) => <Link to={`/applications/${row.id}`} className="focus-ring rounded font-medium hover:text-primary-700">{row.job_title}</Link>,
+  },
+  { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+  { key: 'applied_on', header: 'Applied', className: 'text-muted', render: (row) => formatDate(row.applied_on) },
+]
+
+export default function CompanyDetailPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { showToast } = useToast()
+  const { data: company, loading, error, reload } = useApiQuery(() => getCompany(id), [id])
+  const [editOpen, setEditOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+
+  if (loading) return <Spinner label="Loading company…" />
+  if (error) {
+    return (
+      <Alert title="Could not load company">
+        {getErrorMessage(error)} <Link to="/companies" className="font-medium underline">Back to companies</Link>
+      </Alert>
+    )
+  }
+
+  return (
+    <>
+      <Link to="/companies" className="focus-ring mb-4 inline-flex items-center gap-1 rounded text-sm text-muted hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden="true" /> All companies
+      </Link>
+      <PageHeader
+        title={company.name}
+        description={[company.industry, company.location].filter(Boolean).join(' · ') || undefined}
+        actions={
+          <>
+            <Button variant="outline" leftIcon={Pencil} onClick={() => setEditOpen(true)}>Edit</Button>
+            <Button variant="outline" leftIcon={Trash2} className="text-red-700" onClick={() => setDeleteOpen(true)}>Delete</Button>
+          </>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="overflow-hidden lg:col-span-2">
+          <CardHeader title="Applications" description={`${company.application_count} at this company`} />
+          <DataTable
+            caption={`Applications at ${company.name}`}
+            columns={APPLICATION_COLUMNS}
+            rows={company.applications}
+            emptyState={<EmptyState icon={Briefcase} title="No applications here yet" />}
+          />
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Recruiter" />
+            <CardBody className="space-y-2 text-sm">
+              {company.recruiter_name || company.recruiter_email || company.recruiter_phone ? (
+                <>
+                  {company.recruiter_name && <p className="font-medium">{company.recruiter_name}</p>}
+                  {company.recruiter_email && (
+                    <a href={`mailto:${company.recruiter_email}`} className="focus-ring flex items-center gap-2 rounded text-primary-700 hover:text-primary-900">
+                      <Mail className="size-4" aria-hidden="true" /> {company.recruiter_email}
+                    </a>
+                  )}
+                  {company.recruiter_phone && (
+                    <a href={`tel:${company.recruiter_phone}`} className="focus-ring flex items-center gap-2 rounded text-primary-700 hover:text-primary-900">
+                      <Phone className="size-4" aria-hidden="true" /> {company.recruiter_phone}
+                    </a>
+                  )}
+                </>
+              ) : (
+                <p className="text-muted">No recruiter details yet.</p>
+              )}
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="About" />
+            <CardBody>
+              <dl className="space-y-4">
+                <DetailItem label="Website">
+                  {company.website && (
+                    <a href={company.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-700 hover:text-primary-900">
+                      {company.website.replace(/^https?:\/\//, '')} <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </DetailItem>
+                <DetailItem label="Notes">{company.notes && <span className="whitespace-pre-wrap">{company.notes}</span>}</DetailItem>
+              </dl>
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+
+      <CompanyFormModal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        company={company}
+        onSaved={() => {
+          showToast({ title: 'Company updated' })
+          reload({ silent: true })
+        }}
+      />
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={`Delete ${company.name}?`}
+        description="Companies that still have applications can't be deleted."
+        onConfirm={async () => {
+          await deleteCompany(company.id)
+          showToast({ title: 'Company deleted' })
+          navigate('/companies', { replace: true })
+        }}
+      />
+    </>
+  )
+}
