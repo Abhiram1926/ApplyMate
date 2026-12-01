@@ -6,10 +6,11 @@ becomes "/api/v1/health". New modules get added here.
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import applications, auth, companies, health
+from app.api.v1.endpoints import applications, auth, companies, health, resumes
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["Health"])
 api_router.include_router(auth.router)
 api_router.include_router(applications.router)
 api_router.include_router(companies.router)
+api_router.include_router(resumes.router)

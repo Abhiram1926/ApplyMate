@@ -9,6 +9,7 @@ import ApplicationsPage from './pages/ApplicationsPage'
 import ApplicationDetailPage from './pages/ApplicationDetailPage'
 import CompaniesPage from './pages/CompaniesPage'
 import CompanyDetailPage from './pages/CompanyDetailPage'
+import ResumesPage from './pages/ResumesPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SettingsPage from './pages/SettingsPage'
@@ -45,6 +46,7 @@ export default function App() {
                 <Route path="applications/:id" element={<ApplicationDetailPage />} />
                 <Route path="companies" element={<CompaniesPage />} />
                 <Route path="companies/:id" element={<CompanyDetailPage />} />
+                <Route path="resumes" element={<ResumesPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="status" element={<SystemStatusPage />} />
                 {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}

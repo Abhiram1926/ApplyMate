@@ -694,3 +694,76 @@ Select "Interview" → `handleStatusChange` → `setData` moves the card → `PA
 ### I. Practice tasks
 1. **Easy:** add a "Clear filters" button on the Applications page that resets search, status and sort.
 2. **Medium:** add a `GET /applications/export.csv` endpoint (use Python's `csv` module and a `StreamingResponse`) and a "Export CSV" button. Remember ownership!
+
+---
+
+## Phase 7 – Resume upload and PDF extraction
+
+### A. What are we building?
+Upload PDF resumes, keep multiple versions, choose a default, rename, download, delete, and view the text extracted from each PDF. The AI analyzer in Phase 8 uses that text.
+
+### B. Why?
+The AI features need the resume as **text**. Job seekers also keep several tailored versions (frontend, backend...), so versioning and a default matter.
+
+### C. Technologies
+FastAPI `UploadFile` + `multipart/form-data` (needs `python-multipart`), **PyMuPDF** (`pymupdf`) for parsing and text extraction, PostgreSQL `bytea` for storage, browser `FormData`, `Blob` and object URLs.
+
+### D. Files
+Backend: `utils/pdf.py` (validation + extraction), `schemas/resume.py`, `services/resume_service.py`, `endpoints/resumes.py`, `tests/test_resumes.py` (12 tests, using real PDFs generated with PyMuPDF).
+
+Frontend: `services/resumesService.js`, `components/resume/ResumeUploader.jsx`, `pages/ResumesPage.jsx`, `pages/ResumesPage.test.jsx`.
+
+### E. Code explained
+
+**1. Never trust the filename or MIME type.** Both come from the client, and an attacker can name a program `cv.pdf` and claim `application/pdf`. We check, in order:
+1. **size** (read in 64 KB chunks and stop at 5 MB, so a 2 GB upload never fills memory),
+2. **magic bytes** (real PDFs start with `%PDF-`),
+3. PyMuPDF must actually open it,
+4. it must not be encrypted,
+5. 1–10 pages.
+
+Tests upload a renamed text file, a fake "program", corrupted bytes, an empty file and an encrypted PDF.
+
+**2. Where are files stored?** In PostgreSQL (`bytea`), not on disk:
+- There's no public folder, so no URL can expose a file by accident.
+- It works on hosts with ephemeral disks (Render free tier).
+- Backups include it.
+
+The column is `deferred`, so listing resumes never loads the PDF bytes.
+
+**3. Downloads are protected.** `GET /resumes/{id}/file` requires the JWT and goes through the owner check. A plain `<a href>` can't send the Authorization header, so the frontend fetches the file as a **Blob** with Axios, creates a temporary `blob:` URL, clicks a hidden link and then revokes the URL. The response has `Content-Disposition: attachment` (download, don't render) and `Cache-Control: no-store`.
+
+**4. Filename sanitizing.** `../../etc/passwd<script>.pdf` → `passwdscript.pdf`. We keep only the base name and drop unsafe characters. It's used for display only, never as a path.
+
+**5. Text cleanup.** We remove `\x00` (PostgreSQL TEXT rejects it), apply Unicode NFKC normalization ("ﬁ" ligature → "fi"), collapse whitespace and cap the length. Less noise means fewer AI tokens.
+
+**6. Exactly one default.** It's enforced by the partial unique index. When switching, we *first* unset the old default and `flush()`, then set the new one. Doing both in one flush would briefly break the index. Deleting the default promotes the newest remaining resume.
+
+**7. Duplicates.** A SHA-256 hash of the bytes detects re-uploading the identical file (409).
+
+**8. Bug caught by tests.** We read `document.page_count` *after* `with document:` had closed the PDF, which raised "document closed". The fix is to read it inside the block. Context managers (`with`) release resources at the end of the block.
+
+**9. Upload UX.** Drag-and-drop (`onDragOver` must call `preventDefault()`, or the browser opens the file), quick client-side checks (type and size) for instant feedback, and a progress bar fed by Axios `onUploadProgress`.
+
+### F. Flow: uploading
+Choose file → client pre-check → `FormData` → `POST /resumes` (multipart) → body-size middleware → `get_current_user` → `read_upload` (chunked, limit) → `validate_and_extract` → SHA-256 duplicate check → INSERT (first resume = default) → JSON metadata (no bytes) → toast + list refresh.
+
+### G. Testing
+- `pytest tests/test_resumes.py -v` and `npm test`.
+- Manually:
+  1. Upload a PDF.
+  2. Click **Text** to see what the AI will read.
+  3. Upload a `.txt` file renamed to `.pdf`. It's rejected.
+  4. Switch the default, rename, download and delete.
+  5. Log in as another user: the resumes are invisible.
+
+### H. Interview questions
+1. **How do you validate file uploads securely?** Enforce the size limit while streaming, check magic bytes, parse with a real library, reject encrypted and oversized documents, sanitize filenames, store files privately, and serve them only after an ownership check.
+2. **Why not store uploads in a public folder?** Anyone who guesses the URL could download them, and a public folder serving user content risks stored XSS. Ours require authentication.
+3. **Database vs object storage (S3) for files?** The database is simple and transactional and is included in backups, which is good for small files at small scale. S3-style storage is cheaper and scales better for large or many files, using short-lived signed URLs. At scale I'd move to S3.
+4. **How does the frontend download a file from an authenticated endpoint?** Fetch it with the token as a Blob, then `URL.createObjectURL`, trigger a download link, and revoke the URL.
+5. **What is a MIME type and why not trust it?** A label like `application/pdf` that describes content. It's set by the sender, so it can lie. We inspect the actual bytes instead.
+
+### I. Practice tasks
+1. **Easy:** show the number of words in each resume's extracted text on its card.
+2. **Medium:** add a "Replace file" action that uploads a new PDF into an existing resume record, keeping its title and default flag. Reuse `validate_and_extract`.
