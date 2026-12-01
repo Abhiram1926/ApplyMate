@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "ApplyMate API"
     ENVIRONMENT: str = "development"  # development | test | production
     API_V1_PREFIX: str = "/api/v1"
+    ENABLE_API_DOCS: bool = True  # /docs and /redoc; set False to hide them in production
 
     # --- Database ---
     # Format: postgresql+psycopg://USER:PASSWORD@HOST:PORT/DATABASE

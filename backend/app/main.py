@@ -27,6 +27,9 @@ def create_app() -> FastAPI:
         title=settings.APP_NAME,
         description="Backend API for ApplyMate: your AI-powered job search companion.",
         version="1.0.0",
+        docs_url="/docs" if settings.ENABLE_API_DOCS else None,
+        redoc_url="/redoc" if settings.ENABLE_API_DOCS else None,
+        openapi_url="/openapi.json" if settings.ENABLE_API_DOCS else None,
     )
 
     # Middleware: the LAST one added is the OUTERMOST layer.

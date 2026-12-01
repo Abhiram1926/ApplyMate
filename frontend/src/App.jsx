@@ -1,26 +1,34 @@
+import { lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ToastProvider from './context/ToastProvider'
 import AuthProvider from './context/AuthProvider'
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards'
 import AppLayout from './layouts/AppLayout'
 import AuthLayout from './layouts/AuthLayout'
-import DashboardPage from './pages/DashboardPage'
-import ApplicationsPage from './pages/ApplicationsPage'
-import ApplicationDetailPage from './pages/ApplicationDetailPage'
-import CompaniesPage from './pages/CompaniesPage'
-import CompanyDetailPage from './pages/CompanyDetailPage'
-import ResumesPage from './pages/ResumesPage'
-import AIAnalyzerPage from './pages/AIAnalyzerPage'
-import InterviewPrepPage from './pages/InterviewPrepPage'
-import CareerAssistantPage from './pages/CareerAssistantPage'
-import CalendarPage from './pages/CalendarPage'
-import AnalyticsPage from './pages/AnalyticsPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
-import SettingsPage from './pages/SettingsPage'
-import SystemStatusPage from './pages/SystemStatusPage'
-import UiKitPage from './pages/UiKitPage'
-import NotFoundPage from './pages/NotFoundPage'
+
+/*
+  CODE SPLITTING: lazy(() => import(...)) downloads a page's JavaScript only when the
+  user first visits it. Login stays small and fast; heavy pages (charts) load on demand.
+  AppLayout wraps pages in <Suspense> to show a spinner while a page downloads.
+*/
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
+const CalendarPage = lazy(() => import('./pages/CalendarPage'))
+const ApplicationsPage = lazy(() => import('./pages/ApplicationsPage'))
+const ApplicationDetailPage = lazy(() => import('./pages/ApplicationDetailPage'))
+const CompaniesPage = lazy(() => import('./pages/CompaniesPage'))
+const CompanyDetailPage = lazy(() => import('./pages/CompanyDetailPage'))
+const ResumesPage = lazy(() => import('./pages/ResumesPage'))
+const AIAnalyzerPage = lazy(() => import('./pages/AIAnalyzerPage'))
+const InterviewPrepPage = lazy(() => import('./pages/InterviewPrepPage'))
+const CareerAssistantPage = lazy(() => import('./pages/CareerAssistantPage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'))
+// Dev-only page: in production builds DEV is false, so the bundler removes this import entirely.
+const UiKitPage = import.meta.env.DEV ? lazy(() => import('./pages/UiKitPage')) : null
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 /*
   The route table.
