@@ -81,6 +81,10 @@ class ChatRequest(CleanInput):
     include_job_search_context: bool = True
 
 
+class ChatSessionRename(CleanInput):
+    title: str = Field(min_length=1, max_length=200)
+
+
 class ChatMessageRead(ORMModel):
     id: uuid.UUID
     role: str

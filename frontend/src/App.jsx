@@ -11,6 +11,8 @@ import CompaniesPage from './pages/CompaniesPage'
 import CompanyDetailPage from './pages/CompanyDetailPage'
 import ResumesPage from './pages/ResumesPage'
 import AIAnalyzerPage from './pages/AIAnalyzerPage'
+import InterviewPrepPage from './pages/InterviewPrepPage'
+import CareerAssistantPage from './pages/CareerAssistantPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SettingsPage from './pages/SettingsPage'
@@ -49,6 +51,8 @@ export default function App() {
                 <Route path="companies/:id" element={<CompanyDetailPage />} />
                 <Route path="resumes" element={<ResumesPage />} />
                 <Route path="ai/analyzer" element={<AIAnalyzerPage />} />
+                <Route path="ai/interview-prep" element={<InterviewPrepPage />} />
+                <Route path="ai/assistant" element={<CareerAssistantPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="status" element={<SystemStatusPage />} />
                 {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}

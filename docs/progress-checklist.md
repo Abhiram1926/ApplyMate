@@ -64,9 +64,10 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [ ] Live Gemini check (needs your GEMINI_API_KEY in backend/.env)
 
 ## Phase 9 – Interview prep & AI career assistant
-- [ ] Question generation by role / level / category; answer evaluation
-- [ ] Chat sessions + messages, chat UI
-- [ ] Mocked-AI tests
+- [x] Question generation by role / level / 8 categories (+ job or project context); answer evaluation (clamped score)
+- [x] Chat sessions + messages (bounded history, opt-in minimal job context, rollback on AI failure), chat UI
+- [x] XSS-safe formatting of AI text
+- [x] 8 backend + 8 frontend tests with mocked AI
 
 ## Phase 10 – Calendar, reminders, analytics
 - [ ] Interviews and reminders (timezone-aware), upcoming events
