@@ -31,8 +31,8 @@ export const NAV_SECTIONS = [
   {
     title: 'Job search',
     items: [
-      { label: 'Applications', icon: Briefcase, phase: 6 },
-      { label: 'Companies', icon: Building2, phase: 6 },
+      { label: 'Applications', to: '/applications', icon: Briefcase },
+      { label: 'Companies', to: '/companies', icon: Building2 },
       { label: 'Resumes', icon: FileText, phase: 7 },
       { label: 'Calendar', icon: CalendarDays, phase: 10 },
     ],
