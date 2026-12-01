@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog'
 import { StatusBadge } from '../components/common/Badge'
 import StatusSelect from '../components/applications/StatusSelect'
 import ApplicationFormModal from '../components/applications/ApplicationFormModal'
+import InterviewsSection from '../components/applications/InterviewsSection'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { useToast } from '../hooks/useToast'
 import { deleteApplication, getApplication, updateApplicationStatus } from '../services/applicationsService'
@@ -91,6 +92,7 @@ export default function ApplicationDetailPage() {
               )}
             </CardBody>
           </Card>
+          <InterviewsSection applicationId={application.id} />
           {application.notes && (
             <Card>
               <CardHeader title="Notes" />

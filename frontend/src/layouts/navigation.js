@@ -25,7 +25,7 @@ export const NAV_SECTIONS = [
     title: 'Overview',
     items: [
       { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
-      { label: 'Analytics', icon: BarChart3, phase: 10 },
+      { label: 'Analytics', to: '/analytics', icon: BarChart3 },
     ],
   },
   {
@@ -34,7 +34,7 @@ export const NAV_SECTIONS = [
       { label: 'Applications', to: '/applications', icon: Briefcase },
       { label: 'Companies', to: '/companies', icon: Building2 },
       { label: 'Resumes', to: '/resumes', icon: FileText },
-      { label: 'Calendar', icon: CalendarDays, phase: 10 },
+      { label: 'Calendar', to: '/calendar', icon: CalendarDays },
     ],
   },
   {

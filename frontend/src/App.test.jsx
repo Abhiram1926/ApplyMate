@@ -8,6 +8,10 @@ import { TEST_USER } from './test/testUtils'
 
 vi.mock('./services/healthService', () => ({ getSystemHealth: vi.fn() }))
 vi.mock('./services/authService')
+vi.mock('./services/dashboardService', () => ({
+  getDashboardSummary: vi.fn().mockResolvedValue({ total_applications: 0, upcoming: [], recent_applications: [] }),
+  getDashboardAnalytics: vi.fn().mockResolvedValue({ applications_over_time: [], status_distribution: [], monthly_activity: [] }),
+}))
 
 // App uses BrowserRouter, which reads the real (jsdom) URL, so we set it with history.pushState.
 function renderAppAt(path, { loggedIn = true } = {}) {

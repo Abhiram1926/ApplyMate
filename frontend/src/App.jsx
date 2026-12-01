@@ -13,6 +13,8 @@ import ResumesPage from './pages/ResumesPage'
 import AIAnalyzerPage from './pages/AIAnalyzerPage'
 import InterviewPrepPage from './pages/InterviewPrepPage'
 import CareerAssistantPage from './pages/CareerAssistantPage'
+import CalendarPage from './pages/CalendarPage'
+import AnalyticsPage from './pages/AnalyticsPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SettingsPage from './pages/SettingsPage'
@@ -45,6 +47,8 @@ export default function App() {
               <Route element={<AppLayout />}>
                 <Route index element={<Navigate to="/dashboard" replace />} />
                 <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="analytics" element={<AnalyticsPage />} />
+                <Route path="calendar" element={<CalendarPage />} />
                 <Route path="applications" element={<ApplicationsPage />} />
                 <Route path="applications/:id" element={<ApplicationDetailPage />} />
                 <Route path="companies" element={<CompaniesPage />} />

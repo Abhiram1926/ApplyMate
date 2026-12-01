@@ -37,6 +37,13 @@
   --color-accent-600: #0d9488;
   --color-accent-700: #0f766e;
 
+  /* Chart categorical slots: fixed order, validated for color-vision deficiency
+     (adjacent CVD ΔE 26.6). Slot 2/3 are below 3:1 on white, so every chart offers a table view. */
+  --color-chart-1: #257de0;
+  --color-chart-2: #f47230;
+  --color-chart-3: #00b894;
+  --color-chart-grid: #e2e8f0;
+
   /* Surfaces & text */
   --color-canvas: #f8fafc;   /* light neutral page background */
   --color-surface: #ffffff;  /* cards */

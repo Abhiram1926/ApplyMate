@@ -947,3 +947,101 @@ Type + Enter → pending bubble → `POST /ai/chat {session_id?, message, includ
 ### I. Practice tasks
 1. **Easy:** add a "Copy" button to assistant messages using `navigator.clipboard.writeText`.
 2. **Medium:** add a "Regenerate" button for the last assistant reply. Backend: delete the last assistant message in the session and call the AI again with the same history.
+
+---
+
+## Phase 10 – Calendar, reminders and analytics
+
+### A. What are we building?
+- **Interviews:** rounds per application, with time, duration, mode, link, interviewer and status.
+- **Reminders:** optionally linked to an application.
+- **Calendar:** a month grid combining interviews, reminders and application follow-up dates.
+- **Dashboard:** seven live numbers, upcoming events, recent applications and charts.
+- **Analytics page:** weekly applications, status distribution and monthly activity.
+
+### B. Why?
+Missing an interview or a follow-up costs opportunities. Seeing your own numbers (response rate, pipeline) shows what's working.
+
+### C. Technologies
+- PostgreSQL `timestamptz`, `date_trunc`, `timezone()` and `COALESCE`.
+- Python `zoneinfo` (plus the `tzdata` package on Windows).
+- Pydantic validators that reject timezone-naive datetimes.
+- **Recharts** for charts.
+- The browser `Intl` API for local formatting.
+
+### D. Files
+Backend: `schemas/scheduling.py`, `services/scheduling_service.py`, `services/dashboard_service.py`, `endpoints/scheduling.py` (interviews, reminders, calendar routers), `endpoints/dashboard.py`, `tests/test_scheduling_dashboard.py` (13 tests).
+
+Frontend: `utils/datetime.js`, `services/schedulingService.js`, `dashboardService.js`, `components/dashboard/` (StatCard, ChartCard with table view, Charts, UpcomingList), `components/scheduling/` (InterviewFormModal, ReminderFormModal), `components/applications/InterviewsSection.jsx`, `pages/DashboardPage.jsx` (now real data), `AnalyticsPage.jsx`, `CalendarPage.jsx`, `pages/Phase10Pages.test.jsx`.
+
+### E. Code explained
+
+**1. Timezones done right.** There are three kinds of time in this app:
+
+| Kind | Example | Stored as | Rule |
+|---|---|---|---|
+| An exact moment | interview at 10:30 IST | `timestamptz` (UTC instant) | The API **rejects** times without an offset ("10:30 where?") |
+| A calendar day | follow-up on 20 Jan | `date` | No timezone at all. The frontend parses it as a *local* date (no off-by-one day) |
+| "This month" / "this week" | dashboard | computed | The frontend sends `?tz=Asia/Kolkata`. PostgreSQL's `timezone('Asia/Kolkata', created_at)` converts before grouping |
+
+On the frontend, `<input type="datetime-local">` gives local clock time. `new Date(value).toISOString()` converts that to a UTC instant for the API, and on display the browser converts it back to local time. A test checks that 10:30 at +05:30 is stored as 05:00 UTC.
+
+**2. A Python gotcha we hit.**
+```python
+class CalendarEvent(BaseModel):
+    date: date | None = None   # TypeError!
+```
+In an annotated assignment, Python evaluates the **value first**, so inside the class body `date` already means `None` when it reads `date | None`. The fix is `from datetime import date as DateType`. The lesson: avoid field names that shadow the type names they use.
+
+**3. SQL aggregates for analytics.**
+```sql
+SELECT date_trunc('week', COALESCE(applied_on, created_at_local)) AS week, count(*)
+FROM job_applications WHERE user_id = :me GROUP BY week
+```
+The database counts, and Python only fills empty weeks with 0 so the chart has no gaps. That's much faster than loading every row into Python.
+
+**4. Metric definitions (stated, not vague).**
+- *Shortlisted* = assessment + interview + offer.
+- *Response rate* = (assessment + interview + offer + rejected) ÷ everything except wishlist. The UI shows the actual fraction, e.g. "3 of 4 submitted applications got a response".
+
+**5. The calendar feed** merges three sources into one sorted list of events, with ids like `interview:<uuid>` so keys never collide. The range is capped at 120 days.
+
+**6. Charts that follow the data-viz rules.**
+- The right form for the job: a single number gets a stat card, not a chart; counts per week or per status get bars.
+- **One color** for single-series charts (no legend needed). The two-series chart uses fixed palette slots 1 and 2, which **we validated with a script** (colorblind-safe, ΔE 26.6), plus a legend.
+- Orange is below 3:1 contrast on white, so **every chart has "View as table"**. Exact values are always available, never color-only.
+- Thin bars, 4 px rounded data-ends, gaps, a recessive horizontal grid and hover tooltips. Text uses text colors, never series colors.
+
+**7. Calendar grid math.** `monthGrid()` makes 42 cells (6 Monday-first weeks), so every month fits. Events are grouped by their **local** day key. On phones, cells show dots; on larger screens, event chips.
+
+**8. Mocking the browser in tests.** Recharts needs `ResizeObserver`, which jsdom doesn't have, so `test/setup.js` adds a do-nothing stand-in (a "polyfill").
+
+### F. Flow: opening the dashboard
+1. React calls `GET /dashboard/summary?tz=Asia/Kolkata` and `GET /dashboard/analytics?tz=…` in parallel.
+2. FastAPI validates the timezone (422 if unknown) and runs about 6 small aggregate queries, all `WHERE user_id = me`.
+3. It returns JSON with numbers, upcoming events (sorted, overdue reminders flagged) and the chart series.
+4. React renders the stat cards and the Recharts bars. "View as table" shows the same rows as an HTML table.
+
+### G. Testing
+- `pytest tests/test_scheduling_dashboard.py -v` covers:
+  - timezone conversion and naive-time rejection,
+  - cascade and SET NULL behavior,
+  - calendar merging and range validation,
+  - dashboard numbers against known data (another user's data excluded),
+  - unknown timezones.
+- `npm test` covers the datetime round trip, the grid, dashboard stats and table view, the calendar day panel, and month navigation.
+- Manually:
+  1. Open the demo account's dashboard and look at the numbers.
+  2. Open the Calendar. The demo interview and reminder are 3 days from today.
+  3. Click the day, mark the reminder done, then schedule an interview from an application's page.
+
+### H. Interview questions
+1. **How do you store times for users in different timezones?** Store exact moments in UTC (`timestamptz`), require an offset on input, and convert to local time only for display. Calendar dates without a time are stored as `date`.
+2. **Why send the user's timezone to the analytics endpoint?** "This month" and "this week" depend on where the user is. Midnight UTC isn't midnight in India.
+3. **Why compute analytics in SQL instead of Python?** The database aggregates millions of rows efficiently and only sends back small result sets. Loading every row into Python is slow and memory-hungry.
+4. **How did you make charts accessible?** Colorblind-validated colors, legends plus labels (never color-only), a table view for exact values, text in text colors, and tooltips that add detail without hiding information.
+5. **What's the difference between CASCADE and SET NULL in your schema?** Deleting an application deletes its interviews (CASCADE), but reminders survive with `application_id = NULL` (SET NULL). Both behaviors are tested.
+
+### I. Practice tasks
+1. **Easy:** add an "Overdue" count (open reminders whose due time has passed) to the dashboard summary and show it on a stat card.
+2. **Medium:** add a "week view" toggle to the calendar showing 7 columns with hourly rows for timed events.
