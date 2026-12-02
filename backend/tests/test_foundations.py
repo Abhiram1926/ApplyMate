@@ -112,3 +112,33 @@ def test_production_refuses_insecure_settings():
         Settings(ENVIRONMENT="production", JWT_SECRET_KEY="x" * 40, CORS_ORIGINS="http://localhost:5173", _env_file=None)
     ok = Settings(ENVIRONMENT="production", JWT_SECRET_KEY="x" * 40, CORS_ORIGINS="https://app.example.com", _env_file=None)
     assert ok.is_production
+
+
+def test_database_url_is_cleaned_when_pasted_from_a_dashboard():
+    expected = "postgresql+psycopg://u:p@host/db?sslmode=require"
+    for raw in [
+        "postgresql://u:p@host/db?sslmode=require",
+        "  postgresql://u:p@host/db?sslmode=require  ",
+        "'postgresql://u:p@host/db?sslmode=require'",
+        "psql 'postgresql://u:p@host/db?sslmode=require'",
+    ]:
+        assert Settings(DATABASE_URL=raw, _env_file=None).DATABASE_URL == expected
+
+
+def test_configuration_errors_never_contain_secret_values(monkeypatch):
+    from app.core.config import ConfigurationError, get_settings
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET_KEY", "short")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.com")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-super-secret-key")
+    monkeypatch.setenv("DATABASE_URL", "mysql://user:hunter2@host/db")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ConfigurationError) as error:
+            get_settings()
+    finally:
+        get_settings.cache_clear()
+    message = str(error.value)
+    assert "DATABASE_URL" in message and "postgresql://" in message
+    assert "hunter2" not in message and "AIza" not in message and "short" not in message

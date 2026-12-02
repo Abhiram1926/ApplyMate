@@ -5,16 +5,18 @@ Nothing secret is hardcoded: only safe development defaults, and production
 refuses to start with them (see `check_production_safety`).
 """
 
+import re
 from functools import lru_cache
 
-from pydantic import field_validator, model_validator
+from pydantic import ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # str_strip_whitespace: a value pasted into a hosting dashboard with a stray space still works.
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", str_strip_whitespace=True)
 
     # --- General ---
     APP_NAME: str = "ApplyMate API"
@@ -68,10 +70,20 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", "TEST_DATABASE_URL")
     @classmethod
     def use_psycopg_driver(cls, value: str | None) -> str | None:
-        """Hosts (Render, Railway, Neon) give 'postgres://' or 'postgresql://' URLs.
-        SQLAlchemy needs the driver name: 'postgresql+psycopg://'."""
-        if value and value.startswith(("postgres://", "postgresql://")):
-            return "postgresql+psycopg://" + value.split("://", 1)[1]
+        """Accept the connection string the way people actually paste it, then normalise it.
+
+        - Neon's "psql" snippet (psql 'postgresql://...') and surrounding quotes/spaces are removed.
+        - Hosts (Render, Railway, Neon) give 'postgres://' or 'postgresql://' URLs;
+          SQLAlchemy needs the driver name: 'postgresql+psycopg://'.
+        The error message never contains the value: it includes the password.
+        """
+        if not value:
+            return value
+        value = re.sub(r"^psql\s+", "", value.strip()).strip().strip("'\"").strip()
+        if value.startswith(("postgres://", "postgresql://")):
+            value = "postgresql+psycopg://" + value.split("://", 1)[1]
+        if not value.startswith("postgresql+psycopg://"):
+            raise ValueError("must be a PostgreSQL connection string starting with postgresql:// (copy Neon's 'Connection string', not the psql command)")
         return value
 
     @property
@@ -93,7 +105,19 @@ class Settings(BaseSettings):
         return self
 
 
+class ConfigurationError(RuntimeError):
+    """Invalid settings, described WITHOUT their values (they may be secrets)."""
+
+
 @lru_cache
 def get_settings() -> Settings:
-    """Create the Settings object once and reuse it (lru_cache = remember the result)."""
-    return Settings()
+    """Create the Settings object once and reuse it (lru_cache = remember the result).
+
+    Pydantic's own error message includes the input values, which would print database
+    passwords and API keys into the hosting provider's logs. We report names and reasons only.
+    """
+    try:
+        return Settings()
+    except ValidationError as exc:
+        problems = "; ".join(f"{'.'.join(str(part) for part in error['loc']) or 'settings'}: {error['msg']}" for error in exc.errors())
+        raise ConfigurationError(f"Invalid configuration: {problems}") from None  # from None: no chained traceback with values
