@@ -81,3 +81,18 @@ def test_invalid_uuid_in_path_is_rejected_cleanly(client, auth_headers):
     response = client.get("/api/v1/applications/not-a-uuid", headers=auth_headers)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_client_ip_uses_trusted_proxy_header_only_when_configured(monkeypatch):
+    """Behind Vercel the real IP is in x-real-ip; elsewhere that header must be ignored (spoofable)."""
+    from starlette.requests import Request
+
+    from app.core.config import get_settings
+    from app.core.rate_limit import client_ip
+
+    request = Request({"type": "http", "headers": [(b"x-real-ip", b"203.0.113.7")], "client": ("10.0.0.1", 1234)})
+    assert client_ip(request) == "10.0.0.1"  # not trusted by default
+    monkeypatch.setattr(get_settings(), "TRUSTED_CLIENT_IP_HEADER", "x-real-ip")
+    assert client_ip(request) == "203.0.113.7"
+    no_header = Request({"type": "http", "headers": [], "client": ("10.0.0.1", 1234)})
+    assert client_ip(no_header) == "10.0.0.1"

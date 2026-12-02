@@ -18,7 +18,7 @@ settings = get_settings()
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,  # test a pooled connection before using it (avoids "stale connection" errors)
-    connect_args={"connect_timeout": 3},  # fail fast if PostgreSQL is down
+    connect_args={"connect_timeout": settings.DB_CONNECT_TIMEOUT},  # fail fast if PostgreSQL is down
 )
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

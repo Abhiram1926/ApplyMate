@@ -65,6 +65,50 @@ Free-tier notes:
 - The service sleeps after about 15 minutes without traffic, and the next request takes about 30–60 seconds.
 - The rate limiter keeps its counters in memory, which is fine for one instance. Use Redis if you run several.
 
+## 3b. Backend on Vercel (alternative to Render, the setup chosen for ApplyMate)
+FastAPI runs as a **serverless function**:
+- `backend/api/index.py` exposes the ASGI `app`.
+- `backend/vercel.json` rewrites every path to it, allows up to 300 s per request (AI calls), and leaves tests and migrations out of the bundle.
+
+Differences from Render, and how they're handled:
+
+| Serverless reality | What we do |
+|---|---|
+| Request bodies are limited to 4.5 MB | `MAX_RESUME_BYTES=4194304`, `MAX_REQUEST_BODY_BYTES=4500000`; frontend `VITE_MAX_RESUME_MB=4` |
+| No start command, so no automatic migrations | Run migrations yourself before deploying schema changes (see below) |
+| Every request arrives from Vercel's proxy | `TRUSTED_CLIENT_IP_HEADER=x-real-ip`, so login rate limits use the real client IP |
+| Instances start cold, and Neon may be asleep | `DB_CONNECT_TIMEOUT=10`; Neon **pooled** URL |
+| The in-memory rate limiter is per instance | Limits are approximate under load. Use a shared store (Redis / Upstash) if that matters |
+
+Steps:
+1. Vercel → **Add New → Project** → import the repo → **Root Directory: `backend`**. Framework preset: **Other**. Leave the build settings empty.
+2. Environment variables (Production):
+
+   | Name | Value |
+   |---|---|
+   | `ENVIRONMENT` | `production` |
+   | `DATABASE_URL` | Neon production branch, pooled (secret) |
+   | `GEMINI_API_KEY` | new production key (secret) |
+   | `JWT_SECRET_KEY` | 64 random characters (secret): `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `CORS_ORIGINS` | the frontend URL (set it after step 4) |
+   | `TRUSTED_CLIENT_IP_HEADER` | `x-real-ip` |
+   | `DB_CONNECT_TIMEOUT` | `10` |
+   | `MAX_RESUME_BYTES` | `4194304` |
+   | `MAX_REQUEST_BODY_BYTES` | `4500000` |
+   | `LOG_FORMAT` | `json` |
+   | `ENABLE_API_DOCS` | `false` |
+   | `AI_DAILY_TOKEN_LIMIT_PER_USER` | `200000` |
+
+3. Deploy, then open `https://<backend>.vercel.app/api/v1/health`.
+4. **Migrations:** run them from your computer against the production database:
+   ```
+   cd backend
+   $env:DATABASE_URL = "<Neon production URL>"; .venv\Scripts\alembic upgrade head; Remove-Item Env:DATABASE_URL
+   ```
+5. Add the backend URL to the frontend CSP: `connect-src` in `frontend/vercel.json`.
+
+Logs: Vercel project → **Logs**. They're JSON lines with a `request_id`, the same as on Render.
+
 ## 4. Frontend on Vercel
 1. Vercel → **Add New → Project** → import the repository.
 2. **Root Directory:** `frontend`. The preset is **Vite** (build `npm run build`, output `dist`).

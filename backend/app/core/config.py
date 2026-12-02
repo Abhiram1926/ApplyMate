@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # Optional separate database for tests. If empty, tests use DATABASE_URL in an isolated schema.
     TEST_DATABASE_URL: str | None = None
 
+    # Seconds to wait for a new database connection. Serverless + Neon: a suspended database
+    # needs a moment to wake up, so production on Vercel uses a longer value (e.g. 10).
+    DB_CONNECT_TIMEOUT: int = 3
+
     # --- CORS: which browser origins may call this API (comma-separated) ---
     # Stored as a plain string because pydantic-settings would try to parse a list[str] as JSON.
     CORS_ORIGINS: str = "http://localhost:5173"
@@ -42,6 +46,9 @@ class Settings(BaseSettings):
     MAX_RESUME_BYTES: int = 5 * 1024 * 1024
     MAX_RESUME_PAGES: int = 10
     RATE_LIMIT_ENABLED: bool = True
+    # Header holding the real client IP when running behind a trusted proxy ("x-real-ip" on Vercel).
+    # Leave empty when clients connect directly: otherwise they could fake their IP.
+    TRUSTED_CLIENT_IP_HEADER: str | None = None
     AUTH_RATE_LIMIT_PER_MINUTE: int = 10  # per IP, login/register
     AI_RATE_LIMIT_PER_MINUTE: int = 10  # per user, all AI endpoints
 
