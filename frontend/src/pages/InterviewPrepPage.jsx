@@ -1,194 +1,601 @@
-import { useState } from 'react'
-import { BookOpen, ChevronDown, FileText, MessagesSquare, Send, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, CheckCircle2, ChevronDown, Code2, FileText, FolderGit2,
+  GraduationCap, Lightbulb, ListChecks, MessageSquareText, RefreshCw, ScanSearch, Search, Send, Shuffle, Sparkles,
+  Target, Trash2, Users,
+} from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
-import Input from '../components/common/Input'
 import Select from '../components/common/Select'
 import Textarea from '../components/common/Textarea'
 import Badge from '../components/common/Badge'
 import Alert from '../components/common/Alert'
-import EmptyState from '../components/common/EmptyState'
 import Spinner from '../components/common/Spinner'
+import ConfirmDialog from '../components/common/ConfirmDialog'
 import AIStatusBanner from '../components/ai/AIStatusBanner'
 import TruthfulnessNotice from '../components/ai/TruthfulnessNotice'
+import { PREP_PER_LEVEL } from '../components/ai/InterviewPrepCTA'
 import { useApiQuery } from '../hooks/useApiQuery'
-import { useAuth } from '../hooks/useAuth'
-import { useForm } from '../hooks/useForm'
-import { evaluateAnswer, generateQuestions, getAnalysis, listAnalyses } from '../services/aiService'
-import { listApplications } from '../services/applicationsService'
+import { useToast } from '../hooks/useToast'
+import { createInterviewPrep, deleteAnalysis, evaluateAnswer, getAnalysis, listAnalyses, saveInterviewProgress } from '../services/aiService'
 import { getErrorMessage } from '../utils/apiError'
 import { formatDate } from '../utils/format'
-import { rules } from '../utils/validation'
 import { cn } from '../utils/cn'
 
-export const CATEGORIES = [
-  { value: 'job_description', label: 'Based on a job description (recommended)' },
-  { value: 'javascript', label: 'JavaScript' },
-  { value: 'react', label: 'React' },
-  { value: 'python', label: 'Python' },
-  { value: 'fastapi', label: 'FastAPI' },
-  { value: 'sql', label: 'SQL' },
-  { value: 'full_stack', label: 'Full Stack Development' },
-  { value: 'hr', label: 'HR Interview' },
-  { value: 'project_based', label: 'Project-based Interview' },
-]
-
-const LEVELS = [
-  { value: 'intern', label: 'Intern' },
-  { value: 'junior', label: 'Junior (0–2 years)' },
-  { value: 'mid', label: 'Mid-level (2–5 years)' },
-  { value: 'senior', label: 'Senior (5+ years)' },
-]
-
 export const LEVEL_META = {
-  beginner: { label: 'Beginner', tone: 'success', hint: 'Definitions and basics' },
-  intermediate: { label: 'Intermediate', tone: 'warning', hint: 'Applying it, trade-offs, debugging' },
-  advanced: { label: 'Advanced', tone: 'danger', hint: 'Design, performance, edge cases' },
+  beginner: { label: 'Beginner', tone: 'success', hint: 'Fundamentals and definitions', bar: 'bg-emerald-500', ring: 'ring-emerald-200', soft: 'bg-emerald-50', text: 'text-emerald-700' },
+  intermediate: { label: 'Intermediate', tone: 'warning', hint: 'Applying it, trade-offs, debugging', bar: 'bg-amber-500', ring: 'ring-amber-200', soft: 'bg-amber-50', text: 'text-amber-800' },
+  advanced: { label: 'Advanced', tone: 'danger', hint: 'Design, performance, edge cases', bar: 'bg-rose-500', ring: 'ring-rose-200', soft: 'bg-rose-50', text: 'text-rose-700' },
 }
+const LEVELS = Object.keys(LEVEL_META)
 // Question sets saved before levels existed used easy / medium / hard.
 const OLD_DIFFICULTY = { easy: 'beginner', medium: 'intermediate', hard: 'advanced' }
 export const levelOf = (question) => question.level ?? OLD_DIFFICULTY[question.difficulty] ?? 'intermediate'
 
-const SCHEMA = {
-  role: [rules.required('Enter the role you are preparing for'), rules.minLength(2, 'Too short')],
-  projectDescription: [[(value, all) => all.category !== 'project_based' || value.trim().length >= 20, 'Describe your project (at least 20 characters)']],
-  jobDescription: [[(value, all) => all.category !== 'job_description' || Boolean(all.applicationId) || value.trim().length >= 50, 'Paste the job description (at least 50 characters) or choose an application']],
+const TYPE_META = {
+  technical: { label: 'Technical', icon: Code2 },
+  scenario: { label: 'Scenario', icon: Lightbulb },
+  behavioral: { label: 'Behavioral', icon: Users },
+  project: { label: 'Project', icon: FolderGit2 },
 }
 
+const SOURCE_LABELS = { resume_analysis: 'Resume analysis', job_match: 'Job match', resume_optimization: 'Optimized resume' }
+const prepTitle = (title) => title.replace(/^Interview prep · /, '')
+
 export default function InterviewPrepPage() {
-  const { user } = useAuth()
-  const [questionSet, setQuestionSet] = useState(null)
-  const applications = useApiQuery(() => listApplications({ pageSize: 100 }), [])
-  const history = useApiQuery(() => listAnalyses({ types: ['interview_questions'], pageSize: 10 }), [])
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedId = searchParams.get('set')
+  const [prep, setPrep] = useState(null)
+  const [loadingSet, setLoadingSet] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
-  const form = useForm(
-    { role: user?.target_role ?? '', experienceLevel: 'junior', category: 'job_description', count: '6', applicationId: '', jobDescription: '', projectDescription: '' },
-    SCHEMA,
-  )
+  const sets = useApiQuery(() => listAnalyses({ types: ['interview_questions'], pageSize: 30 }), [])
+  const sources = useApiQuery(() => listAnalyses({ types: ['resume_analysis', 'job_match', 'resume_optimization'], pageSize: 30 }), [])
 
-  const onGenerate = form.handleSubmit(async (values) => {
-    const result = await generateQuestions(values)
-    setQuestionSet(result)
-    history.reload({ silent: true })
-  })
+  // No set chosen: open the most recent one.
+  useEffect(() => {
+    if (!selectedId && sets.data?.items.length) setSearchParams({ set: sets.data.items[0].id }, { replace: true })
+  }, [selectedId, sets.data, setSearchParams])
 
-  const field = (name) => ({ name, value: form.values[name], onChange: form.handleChange, error: form.errors[name] })
+  useEffect(() => {
+    if (!selectedId) return setPrep(null)
+    let active = true
+    setLoadingSet(true)
+    setLoadError('')
+    getAnalysis(selectedId)
+      .then((data) => active && setPrep(data))
+      .catch((err) => active && setLoadError(getErrorMessage(err)))
+      .finally(() => active && setLoadingSet(false))
+    return () => { active = false }
+  }, [selectedId])
+
+  function openSet(id) {
+    setSearchParams({ set: id })
+    window.scrollTo?.({ top: 0, behavior: 'smooth' })
+  }
+
+  function onCreated(created) {
+    sets.reload({ silent: true })
+    openSet(created.id)
+  }
+
+  function onDeleted() {
+    setPrep(null)
+    setSearchParams({}, { replace: true })
+    sets.reload()
+  }
+
+  const hasSets = Boolean(sets.data?.items.length)
+  const firstLoad = sets.loading && !sets.data
 
   return (
     <>
-      <PageHeader title="Interview Prep" description="Generate realistic questions, study model answers, then practice and get AI feedback." />
+      <PageHeader
+        title="Interview Prep"
+        description="Questions built from your resume analysis: the job's requirements, your strengths and your gaps, in three difficulty levels."
+      />
       <AIStatusBanner />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,360px)_1fr]">
-        <div className="space-y-6">
-          <Card>
-            <CardHeader title="Generate questions" />
-            <CardBody>
-              <form onSubmit={onGenerate} noValidate className="space-y-4">
-                {form.formError && <Alert>{form.formError}</Alert>}
-                <Input label="Job role" placeholder="e.g. Frontend Developer" required {...field('role')} />
-                <Select label="Experience level" options={LEVELS} {...field('experienceLevel')} />
-                <Select label="Category" options={CATEGORIES} {...field('category')} />
-                {form.values.category === 'project_based' && (
-                  <Textarea label="Your project" rows={4} placeholder="What it does, tech stack, your role, challenges…" {...field('projectDescription')} />
-                )}
-                <Select label={form.values.category === 'job_description' ? 'Application' : 'Tailor to an application (optional)'} placeholder="None: paste a description instead" options={(applications.data?.items ?? []).map((item) => ({ value: item.id, label: `${item.job_title} @ ${item.company.name}` }))} {...field('applicationId')} />
-                <Textarea
-                  label={form.values.category === 'job_description' ? 'Job description' : 'Job description (optional)'}
-                  rows={5}
-                  placeholder="Paste the job description: every question will test something it asks for."
-                  hint={form.values.applicationId && !form.values.jobDescription.trim() ? "Leave empty to use the application's saved description." : undefined}
-                  {...field('jobDescription')}
-                />
-                <Select label="Number of questions" hint="Split evenly into beginner, intermediate and advanced." options={['3', '6', '9', '12'].map((n) => ({ value: n, label: `${n} (${n / 3} per level)` }))} {...field('count')} />
-                <Button type="submit" className="w-full" leftIcon={Sparkles} loading={form.submitting}>
-                  {form.submitting ? 'Generating…' : 'Generate questions'}
-                </Button>
-              </form>
-            </CardBody>
-          </Card>
+      {firstLoad ? (
+        <Card><CardBody className="py-16"><Spinner label="Loading your prep sets…" /></CardBody></Card>
+      ) : !hasSets && !selectedId ? (
+        <GetStarted sources={sources.data?.items ?? []} loadingSources={sources.loading && !sources.data} onCreated={onCreated} />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0 space-y-6">
+            {loadError && <Alert>{loadError}</Alert>}
+            {loadingSet && !prep ? (
+              <Card><CardBody className="py-16"><Spinner label="Opening prep set…" /></CardBody></Card>
+            ) : prep ? (
+              <PrepSet key={prep.id} prep={prep} onDeleted={onDeleted} onRegenerated={onCreated} />
+            ) : null}
+          </div>
 
-          <Card>
-            <CardHeader title="Previous question sets" />
-            {history.data?.items.length ? (
-              <ul className="divide-y divide-slate-100">
-                {history.data.items.map((item) => (
+          <aside className="space-y-6" aria-label="Prep sets">
+            <NewPrepCard sources={sources.data?.items ?? []} onCreated={onCreated} />
+            <Card>
+              <CardHeader title="Your prep sets" description={`${sets.data?.total ?? 0} saved`} />
+              <ul className="max-h-[28rem] divide-y divide-slate-100 overflow-y-auto">
+                {(sets.data?.items ?? []).map((item) => (
                   <li key={item.id}>
                     <button
                       type="button"
-                      onClick={async () => setQuestionSet(await getAnalysis(item.id))}
-                      className={cn('focus-ring w-full px-5 py-3 text-left hover:bg-slate-50', questionSet?.id === item.id && 'bg-primary-50/60')}
+                      onClick={() => openSet(item.id)}
+                      aria-current={item.id === selectedId ? 'true' : undefined}
+                      className={cn('focus-ring flex w-full items-start gap-3 px-5 py-3 text-left hover:bg-slate-50', item.id === selectedId && 'bg-primary-50/70')}
                     >
-                      <span className="block truncate text-sm font-medium">{item.title}</span>
-                      <span className="text-xs text-muted">{formatDate(item.created_at)}</span>
+                      <GraduationCap className={cn('mt-0.5 size-4 shrink-0', item.id === selectedId ? 'text-primary-700' : 'text-muted')} aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-ink">{prepTitle(item.title)}</span>
+                        <span className="text-xs text-muted">{formatDate(item.created_at)}</span>
+                      </span>
                     </button>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <CardBody><p className="text-sm text-muted">Generated sets are saved here.</p></CardBody>
-            )}
-          </Card>
-        </div>
-
-        <div className="space-y-4">
-          {form.submitting ? (
-            <Card><CardBody className="py-16 text-center"><Spinner label="Generating questions…" /></CardBody></Card>
-          ) : questionSet ? (
-            <QuestionSet questionSet={questionSet} />
-          ) : (
-            <Card>
-              <EmptyState icon={MessagesSquare} title="No questions yet" description="Choose a role, level and category, then generate a practice set." />
             </Card>
-          )}
+          </aside>
         </div>
-      </div>
+      )}
     </>
   )
 }
 
-// Questions grouped Beginner -> Intermediate -> Advanced, numbered continuously.
-function QuestionSet({ questionSet }) {
-  const { result } = questionSet
-  let number = 0
+// ---------- creating a prep set ----------
+
+function useCreatePrep(onCreated) {
+  const { showToast } = useToast()
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState('')
+  async function create(analysisId, force = false) {
+    setError('')
+    setCreating(true)
+    try {
+      const created = await createInterviewPrep({ analysisId, perLevel: PREP_PER_LEVEL, force })
+      if (created.cached) showToast({ title: 'Opened your existing prep set', description: 'This analysis already has one. Use "New questions" to generate a fresh set.', tone: 'info' })
+      onCreated(created)
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setCreating(false)
+    }
+  }
+  return { create, creating, error }
+}
+
+const sourceOptions = (items) => items.map((item) => ({
+  value: item.id,
+  label: `${item.title} · ${SOURCE_LABELS[item.analysis_type] ?? 'Analysis'}${item.match_score != null ? ` · ${item.match_score}%` : ''}`,
+}))
+
+function GetStarted({ sources, loadingSources, onCreated }) {
+  const [analysisId, setAnalysisId] = useState('')
+  const { create, creating, error } = useCreatePrep(onCreated)
+  useEffect(() => { if (!analysisId && sources.length) setAnalysisId(sources[0].id) }, [sources, analysisId])
+
+  const steps = [
+    { icon: ScanSearch, title: 'Analyze your resume', text: 'Compare your resume with the job description in the AI Analyzer.' },
+    { icon: Sparkles, title: `Generate ${PREP_PER_LEVEL * 3} questions`, text: 'Built from that job description, your strengths and your skill gaps.' },
+    { icon: ListChecks, title: 'Practice and track', text: 'Study model answers, write your own, get feedback, tick off what you know.' },
+  ]
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="bg-gradient-to-br from-primary-800 via-primary-700 to-secondary-700 px-5 py-8 text-white sm:px-8">
+        <GraduationCap className="size-8 text-white/80" aria-hidden="true" />
+        <h2 className="mt-3 text-xl font-semibold sm:text-2xl">Get interview-ready for a specific job</h2>
+        <p className="mt-1 max-w-2xl text-sm text-white/85">
+          No forms to fill in: your prep set comes from a resume analysis you have already run, so every question is about the job you are applying for.
+        </p>
+      </div>
+      <CardBody className="space-y-6">
+        <ol className="grid gap-4 sm:grid-cols-3">
+          {steps.map(({ icon: Icon, title, text }, index) => (
+            <li key={title} className="rounded-xl border border-slate-200 p-4">
+              <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <span className="grid size-7 place-items-center rounded-full bg-primary-50 text-xs text-primary-700">{index + 1}</span>
+                <Icon className="size-4 text-primary-700" aria-hidden="true" />{title}
+              </span>
+              <p className="mt-1.5 text-sm text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+
+        {loadingSources ? <Spinner /> : sources.length ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Select className="min-w-0" label="Build from this analysis" value={analysisId} onChange={(event) => setAnalysisId(event.target.value)} options={sourceOptions(sources)} />
+            <Button leftIcon={Sparkles} loading={creating} onClick={() => create(analysisId)} disabled={!analysisId} className="sm:w-auto">
+              {creating ? 'Writing questions… (up to a minute)' : `Generate ${PREP_PER_LEVEL * 3} questions`}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col items-start gap-3 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted">You have no resume analyses yet. Run one first, then come back, or use the button on the result.</p>
+            <Link to="/ai/analyzer" className="focus-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary-800 px-4 text-sm font-medium text-white hover:bg-primary-900">
+              Analyze my resume <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+        {error && <Alert>{error}</Alert>}
+      </CardBody>
+    </Card>
+  )
+}
+
+function NewPrepCard({ sources, onCreated }) {
+  const [analysisId, setAnalysisId] = useState('')
+  const { create, creating, error } = useCreatePrep(onCreated)
+  useEffect(() => { if (!analysisId && sources.length) setAnalysisId(sources[0].id) }, [sources, analysisId])
+
+  return (
+    <Card>
+      <CardHeader title="New prep set" description="From any of your analyses" />
+      <CardBody className="space-y-3">
+        {sources.length ? (
+          <>
+            <Select label="Analysis" value={analysisId} onChange={(event) => setAnalysisId(event.target.value)} options={sourceOptions(sources)} />
+            <Button className="w-full" leftIcon={Sparkles} loading={creating} onClick={() => create(analysisId)} disabled={!analysisId}>
+              {creating ? 'Writing questions…' : 'Generate prep set'}
+            </Button>
+            {error && <Alert>{error}</Alert>}
+          </>
+        ) : (
+          <Link to="/ai/analyzer" className="focus-ring inline-flex items-center gap-1 rounded text-sm font-medium text-primary-700 hover:text-primary-900">
+            Run a resume analysis first <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        )}
+      </CardBody>
+    </Card>
+  )
+}
+
+// ---------- one prep set ----------
+
+function useProgress(prep) {
+  const { showToast } = useToast()
+  const tracked = prep.result.kind === 'interview_prep' // older quick sets have no question ids on the server
+  const initial = prep.result.progress ?? {}
+  const [practiced, setPracticed] = useState(() => new Set(initial.practiced ?? []))
+  const [bookmarked, setBookmarked] = useState(() => new Set(initial.bookmarked ?? []))
+  const dirty = useRef(false)
+
+  // Save a moment after the last click, so ticking several questions makes one request.
+  useEffect(() => {
+    if (!tracked || !dirty.current) return undefined
+    const timer = setTimeout(() => {
+      saveInterviewProgress(prep.id, { practiced: [...practiced], bookmarked: [...bookmarked] })
+        .catch((err) => showToast({ title: 'Progress not saved', description: getErrorMessage(err), tone: 'error' }))
+    }, 600)
+    return () => clearTimeout(timer)
+  }, [practiced, bookmarked, tracked, prep.id, showToast])
+
+  const toggle = (setter) => (id) => {
+    dirty.current = true
+    setter((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  return { tracked, practiced, bookmarked, togglePracticed: toggle(setPracticed), toggleBookmarked: toggle(setBookmarked) }
+}
+
+function PrepSet({ prep, onDeleted, onRegenerated }) {
+  const { result } = prep
+  const questions = useMemo(
+    () => (result.questions ?? []).map((question, index) => ({ ...question, id: question.id ?? `q${index + 1}`, level: levelOf(question) })),
+    [result.questions],
+  )
+  const progress = useProgress(prep)
+  const [level, setLevel] = useState('all')
+  const [query, setQuery] = useState('')
+  const [topic, setTopic] = useState('')
+  const [onlyGaps, setOnlyGaps] = useState(false)
+  const [onlyBookmarked, setOnlyBookmarked] = useState(false)
+  const [hidePracticed, setHidePracticed] = useState(false)
+  const [openIds, setOpenIds] = useState(() => new Set())
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const regenerate = useCreatePrep(onRegenerated)
+
+  const topics = useMemo(() => [...new Set(questions.map((q) => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [questions])
+  const gapTopics = useMemo(() => [...new Set(questions.filter((q) => q.in_resume === false).map((q) => q.topic))], [questions])
+
+  const filtered = questions.filter((q) => {
+    if (level !== 'all' && q.level !== level) return false
+    if (topic && q.topic !== topic) return false
+    if (onlyGaps && q.in_resume !== false) return false
+    if (onlyBookmarked && !progress.bookmarked.has(q.id)) return false
+    if (hidePracticed && progress.practiced.has(q.id)) return false
+    const text = query.trim().toLowerCase()
+    return !text || `${q.question} ${q.topic ?? ''} ${q.jd_reference ?? ''}`.toLowerCase().includes(text)
+  })
+  const numberOf = useMemo(() => new Map(questions.map((q, index) => [q.id, index + 1])), [questions])
+
+  function toggleOpen(id) {
+    setOpenIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  // "Random question": jump to one you haven't practiced yet, like a real interviewer would.
+  function randomQuestion() {
+    const pool = filtered.filter((q) => !progress.practiced.has(q.id))
+    const pick = (pool.length ? pool : filtered)[Math.floor(Math.random() * (pool.length || filtered.length))]
+    if (!pick) return
+    setOpenIds((current) => new Set(current).add(pick.id))
+    requestAnimationFrame(() => document.getElementById(`question-${pick.id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }))
+  }
+
+  const filtersActive = level !== 'all' || query || topic || onlyGaps || onlyBookmarked || hidePracticed
+  function clearFilters() {
+    setLevel('all'); setQuery(''); setTopic(''); setOnlyGaps(false); setOnlyBookmarked(false); setHidePracticed(false)
+  }
+
   return (
     <>
-      <div className="space-y-2">
-        <p className="text-sm text-muted">{questionSet.title}</p>
-        {result.based_on_job_description && (
-          <p className="flex items-center gap-1.5 text-xs text-muted">
-            <FileText className="size-3.5" aria-hidden="true" /> Every question quotes the line of the job description it tests.
-          </p>
-        )}
-        {result.truthfulness && <TruthfulnessNotice check={result.truthfulness} />}
+      <Overview
+        prep={prep}
+        questions={questions}
+        progress={progress}
+        gapTopics={gapTopics}
+        activeLevel={level}
+        onLevel={(value) => setLevel((current) => (current === value ? 'all' : value))}
+        onTopic={(value) => { setTopic(value); setLevel('all') }}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {result.source_analysis_id && (
+              <Button size="sm" variant="onDark" leftIcon={RefreshCw} loading={regenerate.creating} onClick={() => regenerate.create(result.source_analysis_id, true)}>
+                New questions
+              </Button>
+            )}
+            <Button size="sm" variant="onDark" leftIcon={Trash2} onClick={() => setDeleteOpen(true)}>
+              Delete
+            </Button>
+          </div>
+        }
+      />
+      {regenerate.error && <Alert>{regenerate.error}</Alert>}
+      {result.truthfulness && <TruthfulnessNotice check={result.truthfulness} />}
+
+      {/* toolbar: level tabs + search + filters, kept in view while scrolling */}
+      <div className="sticky top-0 z-10 -mx-1 space-y-3 rounded-xl border border-slate-200 bg-surface/95 p-3 shadow-sm backdrop-blur">
+        <div role="tablist" aria-label="Difficulty level" className="flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">
+          {['all', ...LEVELS].map((value) => {
+            const count = value === 'all' ? questions.length : questions.filter((q) => q.level === value).length
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={level === value}
+                onClick={() => setLevel(value)}
+                className={cn('focus-ring flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium', level === value ? 'bg-surface text-primary-800 shadow-sm' : 'text-muted hover:text-ink')}
+              >
+                {value !== 'all' && <span className={cn('size-2 rounded-full', LEVEL_META[value].bar)} aria-hidden="true" />}
+                {value === 'all' ? 'All' : LEVEL_META[value].label}
+                <span className="tabular-nums text-xs text-muted">{count}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Search questions</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search questions, topics…"
+              className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-slate-400"
+            />
+          </label>
+          <label className="md:w-48">
+            <span className="sr-only">Topic</span>
+            <select value={topic} onChange={(event) => setTopic(event.target.value)} className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-surface px-3 text-sm text-ink">
+              <option value="">All topics</option>
+              {topics.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <Button size="md" variant="outline" leftIcon={Shuffle} onClick={randomQuestion} disabled={!filtered.length}>Random question</Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterChip active={onlyGaps} onClick={() => setOnlyGaps((v) => !v)} icon={BookOpen}>Skill gaps</FilterChip>
+          {progress.tracked && <FilterChip active={onlyBookmarked} onClick={() => setOnlyBookmarked((v) => !v)} icon={Bookmark}>Bookmarked</FilterChip>}
+          {progress.tracked && <FilterChip active={hidePracticed} onClick={() => setHidePracticed((v) => !v)} icon={CheckCircle2}>Hide practiced</FilterChip>}
+          <span className="ml-auto text-xs text-muted" aria-live="polite">Showing {filtered.length} of {questions.length}</span>
+          {filtersActive && <button type="button" onClick={clearFilters} className="focus-ring rounded text-xs font-medium text-primary-700 hover:text-primary-900">Clear filters</button>}
+        </div>
       </div>
-      {Object.entries(LEVEL_META).map(([level, meta]) => {
-        const questions = result.questions.filter((question) => levelOf(question) === level)
-        if (!questions.length) return null
-        return (
-          <section key={level} aria-labelledby={`level-${level}`} className="space-y-3">
-            <h2 id={`level-${level}`} className="flex items-center gap-2 pt-2 text-sm font-semibold text-ink">
-              <Badge tone={meta.tone}>{meta.label}</Badge>
-              <span className="font-normal text-muted">{meta.hint} · {questions.length} question{questions.length === 1 ? '' : 's'}</span>
-            </h2>
-            {questions.map((question) => {
-              number += 1
-              return <QuestionCard key={`${questionSet.id}-${number}`} number={number} question={question} meta={result} />
-            })}
-          </section>
-        )
-      })}
+
+      {filtered.length === 0 ? (
+        <Card><CardBody className="py-10 text-center text-sm text-muted">No questions match these filters.</CardBody></Card>
+      ) : (
+        LEVELS.map((value) => {
+          const group = filtered.filter((q) => q.level === value)
+          if (!group.length) return null
+          const meta = LEVEL_META[value]
+          return (
+            <section key={value} aria-labelledby={`level-${value}`} className="space-y-3">
+              <h2 id={`level-${value}`} className="flex flex-wrap items-center gap-2 pt-2 text-sm font-semibold text-ink">
+                <Badge tone={meta.tone}>{meta.label}</Badge>
+                <span className="font-normal text-muted">{meta.hint} · {group.length} question{group.length === 1 ? '' : 's'}</span>
+              </h2>
+              {group.map((question) => (
+                <QuestionCard
+                  key={question.id}
+                  number={numberOf.get(question.id)}
+                  question={question}
+                  meta={result}
+                  open={openIds.has(question.id)}
+                  onToggleOpen={() => toggleOpen(question.id)}
+                  progress={progress}
+                />
+              ))}
+            </section>
+          )
+        })
+      )}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title="Delete this prep set?"
+        onConfirm={async () => {
+          await deleteAnalysis(prep.id)
+          onDeleted()
+        }}
+      />
     </>
   )
 }
 
-function QuestionCard({ number, question, meta }) {
-  const [showAnswer, setShowAnswer] = useState(false)
+function FilterChip({ active, onClick, icon: Icon, children }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'focus-ring inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors',
+        active ? 'bg-primary-800 text-white ring-primary-800' : 'bg-surface text-ink ring-slate-300 hover:bg-slate-50',
+      )}
+    >
+      <Icon className="size-3.5" aria-hidden="true" />{children}
+    </button>
+  )
+}
+
+function ProgressRing({ value }) {
+  const radius = 34
+  const circumference = 2 * Math.PI * radius
+  return (
+    <div className="relative size-24 shrink-0" role="img" aria-label={`Readiness ${value}%`}>
+      <svg viewBox="0 0 80 80" className="size-full -rotate-90">
+        <circle cx="40" cy="40" r={radius} fill="none" stroke="currentColor" strokeWidth="7" className="text-white/20" />
+        <circle
+          cx="40" cy="40" r={radius} fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round"
+          strokeDasharray={circumference} strokeDashoffset={circumference * (1 - value / 100)}
+          className="text-white transition-[stroke-dashoffset] duration-500"
+        />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-center">
+        <span>
+          <span className="block text-xl font-semibold tabular-nums">{value}%</span>
+          <span className="block text-[10px] uppercase tracking-wider text-white/75">ready</span>
+        </span>
+      </span>
+    </div>
+  )
+}
+
+function Overview({ prep, questions, progress, gapTopics, activeLevel, onLevel, onTopic, actions }) {
+  const { result } = prep
+  const practicedCount = questions.filter((q) => progress.practiced.has(q.id)).length
+  const readiness = questions.length ? Math.round((practicedCount / questions.length) * 100) : 0
+  const strengths = result.strengths ?? []
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="relative bg-gradient-to-br from-primary-800 via-primary-700 to-secondary-700 p-5 text-white sm:p-6">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 size-48 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+          {progress.tracked && <ProgressRing value={readiness} />}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-white/70">Interview prep</p>
+            <h2 className="mt-0.5 text-xl font-semibold leading-snug sm:text-2xl">{result.role ?? prepTitle(prep.title)}</h2>
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/80">
+              {result.source_title && <span className="flex items-center gap-1"><FileText className="size-3.5" aria-hidden="true" />{result.source_title}</span>}
+              <span>{questions.length} questions</span>
+              <span>{formatDate(prep.created_at)}</span>
+            </p>
+            <div className="mt-4">{actions}</div>
+          </div>
+        </div>
+      </div>
+
+      <CardBody className="space-y-6">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {LEVELS.map((value) => {
+            const meta = LEVEL_META[value]
+            const inLevel = questions.filter((q) => q.level === value)
+            const done = inLevel.filter((q) => progress.practiced.has(q.id)).length
+            const percent = inLevel.length ? Math.round((done / inLevel.length) * 100) : 0
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onLevel(value)}
+                aria-pressed={activeLevel === value}
+                className={cn('focus-ring rounded-xl border p-4 text-left transition-shadow hover:shadow-md', activeLevel === value ? `border-transparent ring-2 ${meta.ring} ${meta.soft}` : 'border-slate-200')}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className={cn('text-sm font-semibold', meta.text)}>{meta.label}</span>
+                  <span className="text-2xl font-semibold tabular-nums text-ink">{inLevel.length}</span>
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">{meta.hint}</span>
+                {progress.tracked && (
+                  <>
+                    <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <span className={cn('block h-full rounded-full transition-[width] duration-500', meta.bar)} style={{ width: `${percent}%` }} />
+                    </span>
+                    <span className="mt-1 block text-xs tabular-nums text-muted">{done} of {inLevel.length} practiced</span>
+                  </>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {(strengths.length > 0 || gapTopics.length > 0) && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {strengths.length > 0 && (
+              <div className="rounded-xl bg-emerald-50/60 p-4">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-800"><Target className="size-3.5" aria-hidden="true" />Your strengths for this job</p>
+                <ul className="mt-2 flex flex-wrap gap-1.5">{strengths.map((skill) => <li key={skill}><Badge tone="success">{skill}</Badge></li>)}</ul>
+              </div>
+            )}
+            {gapTopics.length > 0 && (
+              <div className="rounded-xl bg-amber-50/70 p-4">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-900"><BookOpen className="size-3.5" aria-hidden="true" />Study first: not on your resume</p>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {gapTopics.map((skill) => {
+                    const count = questions.filter((q) => q.topic === skill).length
+                    return (
+                      <li key={skill}>
+                        <button type="button" onClick={() => onTopic(skill)} className="focus-ring rounded-full" title={`Show the ${count} ${skill} questions`}>
+                          <Badge tone="warning">{skill} <span className="tabular-nums opacity-70">{count}</span></Badge>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <p className="mt-2 text-xs text-amber-900/80">Be honest in the interview: say you are learning these, and show how quickly you pick things up.</p>
+              </div>
+            )}
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  )
+}
+
+function QuestionCard({ number, question, meta, open, onToggleOpen, progress }) {
+  const [practiceOpen, setPracticeOpen] = useState(false)
   const [answer, setAnswer] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const levelMeta = LEVEL_META[question.level]
+  const type = TYPE_META[question.question_type]
+  const practiced = progress.practiced.has(question.id)
+  const bookmarked = progress.bookmarked.has(question.id)
 
   async function submitAnswer(event) {
     event.preventDefault()
@@ -196,8 +603,9 @@ function QuestionCard({ number, question, meta }) {
     setError('')
     setLoading(true)
     try {
-      const result = await evaluateAnswer({ question: question.question, answer: answer.trim(), role: meta.role, experienceLevel: meta.experience_level, category: meta.category })
+      const result = await evaluateAnswer({ question: question.question, answer: answer.trim(), role: meta.role || 'Candidate', experienceLevel: meta.experience_level ?? 'junior', category: meta.category ?? 'job_description' })
       setFeedback(result.result)
+      if (progress.tracked && !practiced) progress.togglePracticed(question.id)
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
@@ -206,68 +614,110 @@ function QuestionCard({ number, question, meta }) {
   }
 
   return (
-    <Card>
-      <CardBody className="space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="font-medium text-ink"><span className="text-muted">{number}.</span> {question.question}</h3>
-          <Badge tone={LEVEL_META[levelOf(question)].tone}>{LEVEL_META[levelOf(question)].label}</Badge>
-        </div>
-        {(question.topic || question.jd_reference || question.in_resume === false) && (
-          <div className="space-y-1 text-xs text-muted">
-            {question.topic && <p>Topic: <span className="font-medium text-ink">{question.topic}</span></p>}
-            {question.jd_reference && <p>From the job description: <q className="italic">{question.jd_reference}</q></p>}
-            {question.in_resume === false && (
-              <p className="flex items-center gap-1 text-amber-800">
-                <BookOpen className="size-3.5" aria-hidden="true" /> Not on your resume: study this before the interview.
+    <article
+      id={`question-${question.id}`}
+      aria-labelledby={`question-${question.id}-title`}
+      className={cn('scroll-mt-48 overflow-hidden rounded-xl border bg-surface shadow-sm transition-colors', practiced ? 'border-emerald-200' : 'border-slate-200')}
+    >
+      <div className="flex">
+        <span className={cn('w-1 shrink-0', levelMeta.bar)} aria-hidden="true" />
+        <div className="min-w-0 flex-1 space-y-3 p-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg text-xs font-semibold tabular-nums', practiced ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-muted')}>
+              {practiced ? <Check className="size-4" aria-label="Practiced" /> : number}
+            </span>
+            <h3 id={`question-${question.id}-title`} className="min-w-0 flex-1 pt-1 font-medium leading-snug text-ink">{question.question}</h3>
+            {progress.tracked && (
+              <div className="flex shrink-0 gap-1">
+                <button
+                  type="button"
+                  aria-pressed={bookmarked}
+                  aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark question'}
+                  onClick={() => progress.toggleBookmarked(question.id)}
+                  className={cn('focus-ring grid size-9 place-items-center rounded-lg hover:bg-slate-100', bookmarked ? 'text-primary-700' : 'text-muted')}
+                >
+                  {bookmarked ? <BookmarkCheck className="size-4" aria-hidden="true" /> : <Bookmark className="size-4" aria-hidden="true" />}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={practiced}
+                  aria-label={practiced ? 'Mark as not practiced' : 'Mark as practiced'}
+                  onClick={() => progress.togglePracticed(question.id)}
+                  className={cn('focus-ring grid size-9 place-items-center rounded-lg hover:bg-slate-100', practiced ? 'text-emerald-700' : 'text-muted')}
+                >
+                  <CheckCircle2 className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 pl-11">
+            <Badge tone={levelMeta.tone}>{levelMeta.label}</Badge>
+            {type && <Badge tone="neutral"><type.icon className="size-3" aria-hidden="true" />{type.label}</Badge>}
+            {question.topic && <Badge tone="primary">{question.topic}</Badge>}
+            {question.in_resume === false && <Badge tone="warning"><BookOpen className="size-3" aria-hidden="true" />Not on your resume: study this</Badge>}
+          </div>
+          {question.jd_reference && (
+            <p className="pl-11 text-xs text-muted">From the job description: <q className="italic">{question.jd_reference}</q></p>
+          )}
+
+          <div className="flex flex-wrap gap-2 pl-11">
+            <Button size="sm" variant="ghost" aria-expanded={open} onClick={onToggleOpen}>
+              <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+              {open ? 'Hide suggested answer' : 'Show suggested answer'}
+            </Button>
+            <Button size="sm" variant="ghost" leftIcon={MessageSquareText} aria-expanded={practiceOpen} onClick={() => setPracticeOpen((v) => !v)}>
+              {practiceOpen ? 'Close practice' : 'Practice my answer'}
+            </Button>
+          </div>
+
+          {open && (
+            <div className="space-y-2 rounded-lg bg-slate-50 p-4 text-sm sm:ml-11">
+              <p className="whitespace-pre-wrap leading-relaxed text-ink">{question.suggested_answer}</p>
+              {question.key_points?.length > 0 && (
+                <>
+                  <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-muted">Key points</p>
+                  <ul className="space-y-1">
+                    {question.key_points.map((point) => (
+                      <li key={point} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />{point}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+
+          {practiceOpen && (
+            <form onSubmit={submitAnswer} noValidate className="space-y-2 sm:ml-11">
+              <Textarea label="Your answer" rows={4} value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Answer in your own words, as you would in the interview…" />
+              {error && <Alert>{error}</Alert>}
+              <Button type="submit" size="sm" leftIcon={Send} loading={loading}>Get feedback</Button>
+            </form>
+          )}
+
+          {feedback && (
+            <div className="space-y-3 rounded-lg border border-secondary-100 bg-secondary-50/50 p-4 text-sm sm:ml-11" aria-live="polite">
+              <p className="font-medium text-ink">
+                Score: <span className="text-secondary-700">{feedback.score}/10</span>, {feedback.verdict}
               </p>
-            )}
-          </div>
-        )}
-
-        <button type="button" aria-expanded={showAnswer} onClick={() => setShowAnswer((value) => !value)} className="focus-ring inline-flex items-center gap-1 rounded text-sm font-medium text-primary-700 hover:text-primary-900">
-          <ChevronDown className={cn('size-4 transition-transform', showAnswer && 'rotate-180')} aria-hidden="true" />
-          {showAnswer ? 'Hide suggested answer' : 'Show suggested answer'}
-        </button>
-        {showAnswer && (
-          <div className="space-y-2 rounded-lg bg-slate-50 p-4 text-sm">
-            <p className="whitespace-pre-wrap text-ink">{question.suggested_answer}</p>
-            {question.key_points?.length > 0 && (
-              <>
-                <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-muted">Key points</p>
-                <ul className="list-disc space-y-0.5 pl-5">{question.key_points.map((point) => <li key={point}>{point}</li>)}</ul>
-              </>
-            )}
-          </div>
-        )}
-
-        <form onSubmit={submitAnswer} noValidate className="space-y-2">
-          <Textarea label="Your answer" rows={4} value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Answer in your own words, as you would in the interview…" />
-          {error && <Alert>{error}</Alert>}
-          <Button type="submit" size="sm" variant="outline" leftIcon={Send} loading={loading}>Get feedback</Button>
-        </form>
-
-        {feedback && (
-          <div className="space-y-3 rounded-lg border border-secondary-100 bg-secondary-50/50 p-4 text-sm" aria-live="polite">
-            <p className="font-medium text-ink">
-              Score: <span className="text-secondary-700">{feedback.score}/10</span>, {feedback.verdict}
-            </p>
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Strengths</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5">{feedback.strengths.map((item) => <li key={item}>{item}</li>)}</ul>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Strengths</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">{feedback.strengths.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">To improve</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">{feedback.improvements.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">To improve</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5">{feedback.improvements.map((item) => <li key={item}>{item}</li>)}</ul>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">Improved answer</p>
+                <p className="mt-1 whitespace-pre-wrap">{feedback.improved_answer}</p>
               </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Improved answer</p>
-              <p className="mt-1 whitespace-pre-wrap">{feedback.improved_answer}</p>
-            </div>
-          </div>
-        )}
-      </CardBody>
-    </Card>
+          )}
+        </div>
+      </div>
+    </article>
   )
 }

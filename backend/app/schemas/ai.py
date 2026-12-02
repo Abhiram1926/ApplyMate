@@ -74,6 +74,22 @@ class InterviewQuestionsRequest(CleanInput):
         return self
 
 
+class InterviewPrepRequest(CleanInput):
+    """Build a full interview-prep set from a saved resume analysis / job match / optimization."""
+
+    analysis_id: uuid.UUID
+    per_level: int = Field(default=17, ge=5, le=25)  # 17 x 3 levels = 51 questions
+    experience_level: ExperienceLevel = "junior"
+    force: bool = False  # True: generate a fresh set even if one exists for this analysis
+
+
+class InterviewPrepProgress(CleanInput):
+    """Question ids the candidate has practiced / bookmarked (saved on the server, so it syncs across devices)."""
+
+    practiced: list[str] = Field(default_factory=list, max_length=300)
+    bookmarked: list[str] = Field(default_factory=list, max_length=300)
+
+
 class EvaluateAnswerRequest(CleanInput):
     question: str = Field(min_length=5, max_length=2000)
     answer: str = Field(min_length=10, max_length=6000)

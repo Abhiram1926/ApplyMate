@@ -134,3 +134,11 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Optimize resume: rewrites existing bullets only; new tools/numbers/unsourced bullets removed and reported
 - [x] Interview questions: job-description category, Beginner/Intermediate/Advanced, verified JD quote, "not on your resume" flag
 - [x] Migration `a7c3e9d41b20` (resume_optimization type); backend + frontend tests; live check with real Gemini
+
+## Extra – Interview prep from the resume analysis
+- [x] `POST /ai/interview-prep`: 51 questions (17 per level) from a saved analysis: JD + strengths + gaps, no role form
+- [x] Three level batches in parallel (ThreadPoolExecutor + copied ContextVar for monitoring); dedupe; JD-quote check; question ids
+- [x] Question types (technical / scenario / behavioral / project); gaps flagged; progress + bookmarks saved on the server
+- [x] Analyzer: "Prepare for this interview" card under every result → opens the new set
+- [x] Interview Prep page redesigned: readiness ring, level cards, sticky level tabs, search, topic + gap/bookmark filters, random question, answer feedback; responsive
+- [x] 4 backend + 6 frontend tests; live check with real Gemini: 51 questions in 13.5 s, ~11.7k tokens

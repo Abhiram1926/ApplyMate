@@ -12,6 +12,7 @@ import Spinner from '../components/common/Spinner'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import AnalysisResult from '../components/ai/AnalysisResult'
 import ResumeOptimization from '../components/ai/ResumeOptimization'
+import InterviewPrepCTA from '../components/ai/InterviewPrepCTA'
 import AIStatusBanner from '../components/ai/AIStatusBanner'
 import { scoreTone } from '../components/ai/ScoreGauge'
 import { useApiQuery } from '../hooks/useApiQuery'
@@ -184,9 +185,14 @@ export default function AIAnalyzerPage() {
                   <Button size="sm" variant="ghost" leftIcon={Trash2} className="text-red-700" onClick={() => setDeleteOpen(true)}>Delete</Button>
                 </div>
               )
-              return analysis.analysis_type === 'resume_optimization'
-                ? <ResumeOptimization analysis={analysis} actions={actions} />
-                : <AnalysisResult analysis={analysis} actions={actions} />
+              return (
+                <div className="space-y-6">
+                  <InterviewPrepCTA key={analysis.id} analysis={analysis} />
+                  {analysis.analysis_type === 'resume_optimization'
+                    ? <ResumeOptimization analysis={analysis} actions={actions} />
+                    : <AnalysisResult analysis={analysis} actions={actions} />}
+                </div>
+              )
             })()
           ) : (
             <Card>

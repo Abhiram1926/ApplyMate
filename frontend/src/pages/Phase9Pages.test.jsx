@@ -42,81 +42,112 @@ describe('FormattedText', () => {
 })
 
 describe('InterviewPrepPage', () => {
-  const QUESTION_SET = {
-    id: 'q1',
-    title: 'React · Frontend Developer (junior)',
+  const SOURCE = { id: 'a1', analysis_type: 'resume_analysis', title: 'Frontend Developer @ Acme', match_score: 64, created_at: '2026-12-01T10:00:00Z' }
+  const q = (id, level, extra = {}) => ({
+    id, level, question: `Sample question ${id}?`, topic: 'React', question_type: 'technical', jd_reference: 'build UIs with React',
+    suggested_answer: `Model answer ${id}`, key_points: ['Point'], in_resume: true, ...extra,
+  })
+  const PREP = {
+    id: 'p1',
+    analysis_type: 'interview_questions',
+    title: 'Interview prep · Frontend Developer @ Acme',
+    created_at: '2026-12-02T10:00:00Z',
     result: {
-      role: 'Frontend Developer', experience_level: 'junior', category: 'react',
-      questions: [{ question: 'What is the virtual DOM?', difficulty: 'easy', suggested_answer: 'A lightweight copy of the DOM.', key_points: ['Diffing'] }],
+      kind: 'interview_prep', role: 'Frontend Developer', experience_level: 'junior', category: 'job_description',
+      source_analysis_id: 'a1', source_title: 'Frontend Developer @ Acme', strengths: ['React', 'JavaScript'],
+      truthfulness: { corrections: [], removed: [], rule: 'rule' },
+      progress: { practiced: ['b1'], bookmarked: [] },
+      questions: [
+        q('b1', 'beginner'),
+        q('b2', 'beginner', { question: 'What is a Docker image?', topic: 'Docker', in_resume: false, question_type: 'scenario' }),
+        q('i1', 'intermediate'),
+        q('a1', 'advanced', { question: 'Design a component library?' }),
+      ],
     },
   }
 
-  it('prefills the role from the profile and generates questions', async () => {
-    aiService.generateQuestions.mockResolvedValue(QUESTION_SET)
+  function mockLists({ sets = [], sources = [] } = {}) {
+    aiService.listAnalyses.mockImplementation(({ types }) =>
+      Promise.resolve(types.includes('interview_questions') ? { items: sets, total: sets.length } : { items: sources, total: sources.length }))
+  }
+
+  it('sends people to the analyzer when they have no analyses yet', async () => {
+    mockLists()
     renderWithProviders(<InterviewPrepPage />)
-    expect(screen.getByLabelText(/job role/i)).toHaveValue('Frontend Developer')
-
-    await userEvent.selectOptions(screen.getByLabelText(/category/i), 'react')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
-    expect(aiService.generateQuestions).toHaveBeenCalledWith(expect.objectContaining({ role: 'Frontend Developer', category: 'react', experienceLevel: 'junior' }))
-    expect(await screen.findByText('What is the virtual DOM?')).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: /show suggested answer/i }))
-    expect(screen.getByText('A lightweight copy of the DOM.')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /analyze my resume/i })).toHaveAttribute('href', '/ai/analyzer')
+    expect(screen.queryByLabelText(/job role/i)).not.toBeInTheDocument() // no role form any more
   })
 
-  it('defaults to job-description questions and requires a job description', async () => {
+  it('builds a 51-question set from a saved analysis', async () => {
+    mockLists({ sources: [SOURCE] })
+    aiService.createInterviewPrep.mockResolvedValue({ ...PREP, cached: false })
+    aiService.getAnalysis.mockResolvedValue(PREP)
     renderWithProviders(<InterviewPrepPage />)
-    expect(screen.getByLabelText(/category/i)).toHaveValue('job_description')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
-    expect(screen.getByLabelText(/^job description/i)).toHaveAccessibleDescription(/paste the job description/i)
-    expect(aiService.generateQuestions).not.toHaveBeenCalled()
+
+    expect(await screen.findByLabelText(/build from this analysis/i)).toHaveValue('a1')
+    await userEvent.click(screen.getByRole('button', { name: /generate 51 questions/i }))
+    expect(aiService.createInterviewPrep).toHaveBeenCalledWith({ analysisId: 'a1', perLevel: 17, force: false })
+    expect(await screen.findByRole('heading', { name: 'Frontend Developer' })).toBeInTheDocument()
+    expect(aiService.getAnalysis).toHaveBeenCalledWith('p1')
   })
 
-  it('groups job-description questions by level with their JD reference', async () => {
-    aiService.generateQuestions.mockResolvedValue({
-      id: 'q2',
-      title: 'Based on a job description · Frontend Developer (junior)',
-      result: {
-        role: 'Frontend Developer', experience_level: 'junior', category: 'job_description', based_on_job_description: true,
-        truthfulness: { corrections: [], removed: [{ item: 'Off-topic question?', reason: "Its job-description reference isn't in the job description." }], rule: 'rule' },
-        questions: [
-          { question: 'What is JSX?', level: 'beginner', topic: 'React', jd_reference: 'Build UIs with React', suggested_answer: 'a', key_points: [], in_resume: true },
-          { question: 'How would you containerise the app?', level: 'advanced', topic: 'Docker', jd_reference: 'Deploy with Docker', suggested_answer: 'b', key_points: [], in_resume: false },
-        ],
-      },
-    })
+  it('shows the set by level, with gaps, filters and progress', async () => {
+    mockLists({ sets: [{ id: 'p1', title: PREP.title, created_at: PREP.created_at }], sources: [SOURCE] })
+    aiService.getAnalysis.mockResolvedValue(PREP)
+    aiService.saveInterviewProgress.mockResolvedValue({})
     renderWithProviders(<InterviewPrepPage />)
-    await userEvent.type(screen.getByLabelText(/^job description/i), 'We need a junior developer to build UIs with React and deploy with Docker containers.')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
 
-    expect(aiService.generateQuestions).toHaveBeenCalledWith(expect.objectContaining({ category: 'job_description', jobDescription: expect.stringContaining('React') }))
     expect(await screen.findByRole('heading', { name: /beginner/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /intermediate/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /advanced/i })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: /intermediate/i })).not.toBeInTheDocument()
-    expect(screen.getByText('Deploy with Docker')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Readiness 25%' })).toBeInTheDocument() // 1 of 4 practiced
     expect(screen.getByText(/not on your resume: study this/i)).toBeInTheDocument()
-    expect(screen.getByText(/our checks corrected 1 item/i)).toBeInTheDocument()
-  })
+    expect(screen.getByText('Scenario')).toBeInTheDocument()
 
-  it('requires a project description for project-based interviews', async () => {
-    renderWithProviders(<InterviewPrepPage />)
-    await userEvent.selectOptions(screen.getByLabelText(/category/i), 'project_based')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
-    expect(screen.getByLabelText(/your project/i)).toHaveAccessibleDescription(/describe your project/i)
-    expect(aiService.generateQuestions).not.toHaveBeenCalled()
-  })
+    // Level tab filters the list.
+    await userEvent.click(screen.getByRole('tab', { name: /advanced/i }))
+    expect(screen.getByText('Design a component library?')).toBeInTheDocument()
+    expect(screen.queryByText('What is a Docker image?')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /all/i }))
+
+    // Skill-gap filter.
+    await userEvent.click(screen.getByRole('button', { name: 'Skill gaps' }))
+    expect(screen.getByText('Showing 1 of 4')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+
+    // Suggested answer + marking practiced (saved to the server).
+    const card = screen.getByRole('article', { name: 'Design a component library?' })
+    await userEvent.click(within(card).getByRole('button', { name: /show suggested answer/i }))
+    expect(within(card).getByText('Model answer a1')).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: 'Mark as practiced' }))
+    await waitFor(() => expect(aiService.saveInterviewProgress).toHaveBeenCalledWith('p1', { practiced: ['b1', 'a1'], bookmarked: [] }), { timeout: 2000 })
+    expect(screen.getByRole('img', { name: 'Readiness 50%' })).toBeInTheDocument()
+  }, 20000)
 
   it('evaluates a practice answer', async () => {
-    aiService.generateQuestions.mockResolvedValue(QUESTION_SET)
+    mockLists({ sets: [{ id: 'p1', title: PREP.title, created_at: PREP.created_at }] })
+    aiService.getAnalysis.mockResolvedValue(PREP)
+    aiService.saveInterviewProgress.mockResolvedValue({})
     aiService.evaluateAnswer.mockResolvedValue({ result: { score: 7, verdict: 'Good start.', strengths: ['Clear'], improvements: ['Mention diffing'], improved_answer: 'Better.' } })
     renderWithProviders(<InterviewPrepPage />)
-    await userEvent.selectOptions(screen.getByLabelText(/category/i), 'react')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
-    await userEvent.type(await screen.findByLabelText('Your answer'), 'It is an in-memory representation of the UI.')
-    await userEvent.click(screen.getByRole('button', { name: 'Get feedback' }))
-    expect(await screen.findByText('7/10')).toBeInTheDocument()
-    expect(screen.getByText('Mention diffing')).toBeInTheDocument()
+
+    const card = await screen.findByRole('article', { name: 'Design a component library?' })
+    await userEvent.click(within(card).getByRole('button', { name: /practice my answer/i }))
+    await userEvent.type(within(card).getByLabelText('Your answer'), 'I would start with design tokens and accessible primitives.')
+    await userEvent.click(within(card).getByRole('button', { name: 'Get feedback' }))
+    expect(await within(card).findByText('7/10')).toBeInTheDocument()
+    expect(aiService.evaluateAnswer).toHaveBeenCalledWith(expect.objectContaining({ role: 'Frontend Developer', category: 'job_description' }))
+  })
+
+  it('still opens older quick-practice sets', async () => {
+    mockLists({ sets: [{ id: 'old', title: 'React · Frontend Developer (junior)', created_at: PREP.created_at }] })
+    aiService.getAnalysis.mockResolvedValue({
+      id: 'old', title: 'React · Frontend Developer (junior)', created_at: PREP.created_at,
+      result: { role: 'Frontend Developer', category: 'react', questions: [{ question: 'What is the virtual DOM?', difficulty: 'easy', suggested_answer: 'A copy.', key_points: [] }] },
+    })
+    renderWithProviders(<InterviewPrepPage />)
+    expect(await screen.findByText('What is the virtual DOM?')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark as practiced' })).not.toBeInTheDocument()
   })
 })
 
