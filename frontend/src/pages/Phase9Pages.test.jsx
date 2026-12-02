@@ -94,7 +94,7 @@ describe('CareerAssistantPage', () => {
     renderWithProviders(<CareerAssistantPage />)
     await userEvent.type(screen.getByLabelText('Message'), 'Hi there{Enter}')
 
-    expect(aiService.sendChatMessage).toHaveBeenCalledWith({ sessionId: null, message: 'Hi there', includeContext: true })
+    expect(aiService.sendChatMessage).toHaveBeenCalledWith({ sessionId: null, message: 'Hi there', includeContext: true, useDocuments: true })
     expect(await screen.findByText('How')).toBeInTheDocument()
     expect(screen.getByLabelText('Message')).toHaveValue('')
   })

@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from app.models import ChatMessage, ChatSession, JobApplication, User
 from app.models.enums import ChatRole
 from app.schemas.ai import ChatRequest
-from app.services.ai.prompts import CAREER_ASSISTANT_SYSTEM
+from app.services.ai import rag_service
+from app.services.ai.prompts import CAREER_ASSISTANT_SYSTEM, CITATION_RULES, sources_block
 from app.services.ai.provider import AIProvider, ChatTurn
 from app.services.ownership import get_owned
 
@@ -64,6 +65,14 @@ def send_message(db: Session, user: User, provider: AIProvider, request: ChatReq
     if request.include_job_search_context:
         system += f"\n\n<user_context>\n{job_search_context(db, user)}\n</user_context>"
 
+    # RAG: fetch the passages of the user's own documents most relevant to this turn.
+    retrieval = None
+    if request.use_documents:
+        user_texts = [turn.text for turn in turns if turn.role == "user"]
+        retrieval = rag_service.safe_retrieve(db, user, provider, rag_service.build_retrieval_query(user_texts))
+        if retrieval.sources:
+            system += f"\n\n{CITATION_RULES}\n\n{sources_block(retrieval)}"
+
     try:
         result = provider.generate_text(system=system, turns=turns)
     except Exception:
@@ -71,7 +80,12 @@ def send_message(db: Session, user: User, provider: AIProvider, request: ChatReq
         db.rollback()
         raise
 
-    assistant_message = ChatMessage(session_id=session.id, role=ChatRole.ASSISTANT, content=result.data, total_tokens=result.usage.total_tokens)
+    content, citations = result.data, []
+    if retrieval and retrieval.sources:
+        content, citations = rag_service.citations_for(result.data, retrieval)
+    assistant_message = ChatMessage(
+        session_id=session.id, role=ChatRole.ASSISTANT, content=content, total_tokens=result.usage.total_tokens, citations=citations or None
+    )
     db.add(assistant_message)
     session.updated_at = func.now()  # adding messages doesn't touch the session row by itself
     db.commit()

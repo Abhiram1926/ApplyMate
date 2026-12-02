@@ -115,7 +115,8 @@ Statuses: `wishlist`, `applied`, `assessment`, `interview`, `offer`, `rejected`,
 | POST | `/ai/evaluate-answer` | `{question, answer, role, experience_level, category}` → score 1–10, strengths, improvements, improved answer |
 | GET | `/ai/analyses` | History. `type` (repeatable), `application_id`, pagination |
 | GET / DELETE | `/ai/analyses/{id}` | |
-| POST | `/ai/chat` | `{session_id?, message, include_job_search_context?}` → `{session, user_message, assistant_message}` |
+| POST | `/ai/ask` | RAG: `{question, source_types?}` → `{answer, grounded, citations[], sources[], total_tokens}`. Answers only from your documents; `[S#]` markers match `citations` |
+| POST | `/ai/chat` | `{session_id?, message, include_job_search_context?, use_documents?}` → `{session, user_message, assistant_message}`; with `use_documents` (default true) the reply is grounded in your documents and `assistant_message.citations` lists the cited sources |
 | GET | `/ai/chat/sessions` | |
 | GET / PUT / DELETE | `/ai/chat/sessions/{id}` | PUT body `{title}` |
 

@@ -1,0 +1,47 @@
+{
+  "description": "Fictional documents + questions with the document that SHOULD be retrieved. Several questions deliberately use different words than the documents (paraphrases), which keyword search struggles with.",
+  "documents": [
+    {
+      "id": "resume",
+      "title": "Resume: Alex Sample",
+      "text": "SKILLS\nReact, TypeScript, JavaScript, Tailwind CSS, Jest, React Testing Library, Python, FastAPI, PostgreSQL, Git\n\nPROJECTS\nApplyMate: a full stack job application tracker built with React and FastAPI. Implemented JWT authentication, REST endpoints and charts.\nWeather Dashboard: a responsive React app consuming a public REST API.\n\nEXPERIENCE\nWeb Development Intern, Example Corp, six months. Built reusable UI components, fixed bugs reported by customers and wrote unit tests.\n\nEDUCATION\nB.Tech in Computer Science, Example University, 2025"
+    },
+    {
+      "id": "jd-backend",
+      "title": "Job: Python Backend Engineer at Contoso",
+      "text": "Build and maintain REST APIs using Python and FastAPI. Design PostgreSQL schemas and write efficient queries. Write pytest tests. Experience with background job queues is a plus."
+    },
+    {
+      "id": "jd-ui",
+      "title": "Job: UI Engineer at Fabrikam",
+      "text": "Create accessible, responsive user interfaces with React and Tailwind CSS. Collaborate closely with product designers, write component tests and improve page load performance."
+    },
+    {
+      "id": "jd-devops",
+      "title": "Job: Platform Engineer at Northwind",
+      "text": "Own our AWS infrastructure: Kubernetes clusters, Terraform modules and CI/CD pipelines. Set up monitoring and alerting, and keep production highly available."
+    },
+    {
+      "id": "jd-data",
+      "title": "Job: Data Analyst at Tailspin",
+      "text": "Analyse sales data with SQL and Excel, build dashboards in Power BI and present findings to business stakeholders every week."
+    },
+    {
+      "id": "jd-mobile",
+      "title": "Job: Android Developer at Wingtip",
+      "text": "Develop native Android apps in Kotlin with Jetpack Compose. Publish releases to the Play Store and fix crash reports."
+    }
+  ],
+  "queries": [
+    {"query": "Which job involves building server-side services and database design?", "relevant": ["jd-backend"]},
+    {"query": "roles focused on accessibility for people with disabilities", "relevant": ["jd-ui"]},
+    {"query": "cloud infrastructure and deployment automation", "relevant": ["jd-devops"]},
+    {"query": "a job working with spreadsheets and business reports", "relevant": ["jd-data"]},
+    {"query": "smartphone application development", "relevant": ["jd-mobile"]},
+    {"query": "What did I do during my internship?", "relevant": ["resume"]},
+    {"query": "my university degree", "relevant": ["resume"]},
+    {"query": "keeping systems running reliably and getting alerts when something breaks", "relevant": ["jd-devops"]},
+    {"query": "Which positions need automated testing of code?", "relevant": ["jd-backend", "jd-ui"]},
+    {"query": "projects I built myself", "relevant": ["resume"]}
+  ]
+}

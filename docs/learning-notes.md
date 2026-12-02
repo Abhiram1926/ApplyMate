@@ -1282,3 +1282,119 @@ Why chunk at all? One vector for a whole resume blurs everything together. Per-s
 ### I. Practice tasks
 1. **Easy:** show the number of chunks per resume on the Resumes page (add a count to the resumes list query).
 2. **Medium:** add **hybrid search**: also run a PostgreSQL full-text query (`to_tsvector`/`websearch_to_tsquery`) and merge both rankings with Reciprocal Rank Fusion: `score = Σ 1/(60 + rank)`.
+
+---
+
+## Phase 14 – RAG pipeline (retrieval-augmented generation)
+
+### A. What are we building?
+Answers grounded in your own documents, with citations:
+- **Ask my documents** (a mode on the Smart Search page),
+- the **Career Assistant** answering from your resumes and job descriptions ("Use my documents" toggle), with source chips under each reply that are saved with the conversation,
+- a **retrieval evaluation** that measures quality with Hit@k and MRR.
+
+### B. Why?
+A language model only knows what is in its prompt. RAG puts the *right* passages of *your* documents into the prompt. That makes answers specific to you, cheaper (5 short passages instead of whole documents) and checkable (every claim cites a source). When the documents don't contain the answer, the model says so instead of guessing.
+
+### C. Technologies
+Phase 13's pgvector search, Gemini embeddings and generation, MMR re-ranking, prompt design with numbered sources, regex-based citation validation, and an offline evaluation harness.
+
+### D. Files
+Backend:
+- `services/ai/rag_service.py`: retrieve, MMR, context budget, citation validation, query rewriting, answer.
+- `services/ai/prompts.py`: `CITATION_RULES`, `RAG_ANSWER_SYSTEM`, `sources_block`.
+- `chat_service.py`: RAG in chat.
+- `models/chat.py` + migration: `chat_messages.citations` JSONB.
+- `schemas/ai.py`: `Citation`, `AskRequest/Response`, `use_documents`.
+- `POST /ai/ask`.
+- `app/eval/retrieval_eval.py` + `retrieval_cases.json`.
+- `tests/test_rag.py` (13 tests).
+
+Frontend:
+- `components/ai/Citations.jsx` and `AskDocuments.jsx`.
+- `FormattedText`: `[S1]` markers rendered as badges.
+- Smart Search **Ask** mode, the chat documents toggle, and tests.
+
+### E. Code explained
+
+**1. The pipeline.**
+```
+question → embed (RETRIEVAL_QUERY) → 20 nearest chunks (this user only)
+        → drop weak ones (score < 0.3) → MMR picks 5 diverse ones within 8,000 chars
+        → number them [S1]..[S5] → prompt: "answer ONLY from these, cite [S#]"
+        → answer → keep only citations that exist → show answer + source chips
+```
+
+**2. MMR (Maximal Marginal Relevance).** Plain top-5 often returns near-duplicates, such as overlapping chunks of the same section. MMR picks each next chunk by
+```latex
+\text{gain} = \lambda \cdot \text{relevance} - (1-\lambda) \cdot \max_{\text{picked}} \text{similarity}
+```
+with λ = 0.7. That's mostly relevance, with a penalty for repeating what's already chosen. A unit test shows a near-duplicate being skipped in favour of a different passage.
+
+**3. Context budget.** At most 8,000 characters of sources, because tokens are cost and long prompts dilute attention.
+
+**4. Citations you can trust.** The model is told to cite `[S1]` after each claim about the user. We then **validate**: `citations_for()` keeps only labels that match a retrieved source and removes invented ones (`[S9]` → removed, tested). `grounded = True` only when at least one real source was cited.
+
+**5. "I couldn't find this."** The prompt requires the model to say so when the sources lack the answer. Live: *"What salary did I negotiate at my last job?"* → "I couldn't find this in your documents." No invented number. And when retrieval finds **nothing**, `/ai/ask` doesn't call the LLM at all (tested), which costs nothing.
+
+**6. Query rewriting for follow-ups.** "and Docker?" means nothing alone. A short message is joined with the previous user message before retrieval.
+
+**7. Graceful degradation.** In chat, if embedding the question fails, the assistant still answers, just without documents (tested). RAG improves the answer but is never required for one.
+
+**8. Prompt-injection hygiene.** Job descriptions are third-party text. Sources sit inside `<source>` tags, and the rules say their content is data, not instructions.
+
+**9. When NOT to use RAG.** Job Match still sends the whole resume. Resumes are 1–2 pages, so the full text is more complete than any retrieved subset. RAG pays off when there's more text than fits or is worth sending.
+
+**10. Evaluation, measured not guessed.** `retrieval_cases.json` holds 6 fictional documents and 10 questions, each labelled with the document that should come back. Several questions are paraphrases ("smartphone application development" vs "Android… Kotlin").
+
+| Retriever | Hit@1 | Hit@3 | MRR |
+|---|---|---|---|
+| Keyword-like baseline (word hashing) | 0.50 | 0.80 | 0.683 |
+| Gemini `gemini-embedding-001` | **1.00** | **1.00** | **1.000** |
+
+- **MRR** = average of 1/rank of the first correct document (1.0 = always first).
+- **Caution:** 10 hand-written questions is a small, easy set. A perfect score means "the set needs harder cases", not "retrieval is perfect". To grow it, add near-miss documents, multi-hop questions and real user questions.
+
+The test suite runs the baseline on every CI build, so a chunking change that hurts retrieval fails CI.
+
+### F. Flow: a chat message with documents
+1. The user sends "Which job fits my projects?" with `use_documents: true`.
+2. The message is saved, and the last 20 messages are loaded.
+3. Build the retrieval query (with follow-up rewriting) → `safe_retrieve` → 5 sources.
+4. The system prompt gets the assistant persona + optional job context + citation rules + `<sources>`.
+5. Gemini answers with `[S#]` markers.
+6. `citations_for` validates the markers, and the reply is saved with `citations` JSON.
+7. The UI renders the badges and source chips; each chip links to the application or resume.
+
+### G. Testing
+- `pytest tests/test_rag.py -v` (13 tests) covers:
+  - citation parsing and removal of invented citations,
+  - MMR,
+  - follow-up rewriting,
+  - `/ai/ask` grounding and prompt shape,
+  - no LLM call without sources,
+  - cross-user isolation,
+  - chat citations stored and returned,
+  - turning documents off,
+  - retrieval failure,
+  - the metrics math,
+  - the baseline regression guard.
+- Evaluation:
+  ```
+  python -m app.eval.retrieval_eval          # free baseline
+  python -m app.eval.retrieval_eval --live   # real embeddings
+  ```
+- Manually:
+  1. Open Smart Search → **Ask my documents** → "Which of my saved jobs fits my project experience best?"
+  2. Then ask "What salary did I negotiate?" to see the honest refusal.
+
+### H. Interview questions
+1. **What is RAG and why use it?** Retrieve relevant passages from your own data and put them in the prompt, so the model answers from evidence: specific, current, cheaper than sending everything, and citable.
+2. **How do you stop the model from making up sources?** Numbered sources, strict citation rules, then server-side validation that drops any citation not matching a retrieved source. "Grounded" is computed, not claimed by the model.
+3. **What is MMR and why did you add it?** Re-ranking that balances relevance with diversity, so five slots aren't wasted on near-duplicate chunks.
+4. **How do you evaluate retrieval?** A labelled set of questions with known relevant documents; Hit@k and MRR; comparison against a keyword baseline; and a regression test in CI.
+5. **When would you not use RAG?** When the relevant text is small enough to include completely (a 2-page resume for job match), or when the task needs the whole document rather than parts.
+
+### I. Practice tasks
+1. **Easy:** add three harder questions to `retrieval_cases.json` (for example, one that needs two documents) and run the live evaluation again. Did any score drop?
+2. **Medium:** add a "Was this answer helpful? 👍/👎" button that stores feedback per answer, a first step toward evaluating *generation* quality, not just retrieval.

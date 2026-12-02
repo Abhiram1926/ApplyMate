@@ -2,6 +2,7 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -37,5 +38,7 @@ class ChatMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     role: Mapped[ChatRole] = mapped_column(enum_column(ChatRole, "chat_role"))
     content: Mapped[str] = mapped_column(Text)
     total_tokens: Mapped[int | None]
+    # RAG: the sources this answer cited ([S1] -> resume/job, section, snippet). NULL when none.
+    citations: Mapped[list | None] = mapped_column(JSONB)
 
     session: Mapped[ChatSession] = relationship(back_populates="messages")

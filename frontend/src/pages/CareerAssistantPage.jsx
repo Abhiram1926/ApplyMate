@@ -7,6 +7,7 @@ import Alert from '../components/common/Alert'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import AIStatusBanner from '../components/ai/AIStatusBanner'
 import FormattedText from '../components/ai/FormattedText'
+import Citations from '../components/ai/Citations'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { useToast } from '../hooks/useToast'
 import { deleteChatSession, getChatSession, listChatSessions, sendChatMessage } from '../services/aiService'
@@ -29,6 +30,7 @@ export default function CareerAssistantPage() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [useContext, setUseContext] = useState(true)
+  const [useDocuments, setUseDocuments] = useState(true) // RAG over resumes + job descriptions
   const [deleteTarget, setDeleteTarget] = useState(null)
   const endRef = useRef(null)
 
@@ -64,7 +66,7 @@ export default function CareerAssistantPage() {
     setMessages((current) => [...current, pending])
     setDraft('')
     try {
-      const response = await sendChatMessage({ sessionId: activeId, message, includeContext: useContext })
+      const response = await sendChatMessage({ sessionId: activeId, message, includeContext: useContext, useDocuments })
       setActiveId(response.session.id)
       setMessages((current) => [...current.filter((item) => item.id !== pending.id), response.user_message, response.assistant_message])
       sessions.reload({ silent: true })
@@ -132,7 +134,14 @@ export default function CareerAssistantPage() {
                 <div key={message.id} className={cn('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}>
                   <div className={cn('max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed', message.role === 'user' ? 'bg-primary-800 text-white' : 'bg-slate-100 text-ink', message.pending && 'opacity-70')}>
                     <span className="sr-only">{message.role === 'user' ? 'You said:' : 'Assistant said:'}</span>
-                    {message.role === 'user' ? <p className="whitespace-pre-wrap">{message.content}</p> : <FormattedText text={message.content} />}
+                    {message.role === 'user' ? (
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    ) : (
+                      <>
+                        <FormattedText text={message.content} />
+                        <Citations citations={message.citations} />
+                      </>
+                    )}
                   </div>
                 </div>
               ))
@@ -166,6 +175,10 @@ export default function CareerAssistantPage() {
             <label className="flex items-center gap-2 text-xs text-muted">
               <input type="checkbox" checked={useContext} onChange={(event) => setUseContext(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />
               Let the assistant see a summary of my applications (titles, companies, statuses only)
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              <input type="checkbox" checked={useDocuments} onChange={(event) => setUseDocuments(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />
+              Answer from my resumes and job descriptions, with sources
             </label>
           </form>
         </Card>

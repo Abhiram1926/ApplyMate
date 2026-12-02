@@ -9,10 +9,20 @@ import { Fragment } from 'react'
   never executed (no XSS).
 */
 function inline(text) {
-  // Split on **bold** and `code`, keeping the delimiters so we know which part is which.
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, index) => {
+  // Split on **bold**, `code` and citation markers like [S1] or [S1, S3], keeping the delimiters.
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[S\d+(?:\s*,\s*S\d+)*\])/g).map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>
     if (part.startsWith('`') && part.endsWith('`')) return <code key={index} className="rounded bg-slate-100 px-1 text-[0.9em]">{part.slice(1, -1)}</code>
+    if (/^\[S\d+/.test(part)) {
+      const labels = part.slice(1, -1).split(/\s*,\s*/)
+      return (
+        <sup key={index} className="ml-0.5">
+          {labels.map((label) => (
+            <span key={label} className="mr-0.5 rounded bg-primary-100 px-1 text-[10px] font-semibold text-primary-800" aria-label={`source ${label}`}>{label}</span>
+          ))}
+        </sup>
+      )
+    }
     return <Fragment key={index}>{part}</Fragment>
   })
 }
