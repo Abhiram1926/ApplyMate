@@ -191,3 +191,34 @@ def test_unexpected_provider_errors_record_the_cause_class():
     with pytest.raises(AIUnavailableError):
         provider._guard(broken_network, operation="generate_text")
     assert bucket[0]["error_code"] == "AIUnavailableError:ConnectionResetError"
+
+
+def test_gemini_tls_uses_a_ca_bundle_on_linux_and_the_os_store_elsewhere(monkeypatch):
+    import ssl
+
+    from app.services.ai import provider as provider_module
+
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.delenv("SSL_CERT_DIR", raising=False)
+    monkeypatch.setattr(provider_module.platform, "system", lambda: "Linux")
+    args = provider_module.tls_client_args()
+    context = args["verify"]
+    assert isinstance(context, ssl.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname  # verification stays ON
+    assert context.cert_store_stats()["x509_ca"] > 100  # Mozilla's root certificates are loaded
+
+    monkeypatch.setattr(provider_module.platform, "system", lambda: "Windows")
+    assert provider_module.tls_client_args() is None
+    monkeypatch.setattr(provider_module.platform, "system", lambda: "Linux")
+    monkeypatch.setenv("SSL_CERT_FILE", "/custom/ca.pem")
+    assert provider_module.tls_client_args() is None  # an operator's explicit choice wins
+
+
+def test_gemini_client_receives_the_tls_settings(monkeypatch):
+    from app.services.ai import provider as provider_module
+
+    monkeypatch.setattr(provider_module.platform, "system", lambda: "Linux")
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.delenv("SSL_CERT_DIR", raising=False)
+    gemini = provider_module.GeminiProvider("test-key", "gemini-test", 30)  # no network call on construction
+    assert gemini._client._api_client._http_options.client_args["verify"] is not None
