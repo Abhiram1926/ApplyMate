@@ -11,6 +11,9 @@ The API key is read from the server environment. It never reaches the browser.
 
 import logging
 import math
+import os
+import platform
+import ssl
 import time
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -121,6 +124,23 @@ class AIProvider(Protocol):
 EMBED_BATCH_SIZE = 50
 
 
+def tls_client_args() -> dict | None:
+    """HTTPS trust settings for the Gemini client.
+
+    On Linux the SDK's HTTP library looks for the OS certificate files in a few standard
+    places. Minimal serverless images (Vercel) may have none, and then EVERY call fails at
+    the TLS handshake. So on Linux we pass Mozilla's CA bundle (certifi) explicitly:
+    verification stays fully ON, it just no longer depends on the image.
+    Windows/macOS keep the OS trust store (works with corporate/antivirus certificates),
+    and SSL_CERT_FILE / SSL_CERT_DIR still win when an operator sets them.
+    """
+    if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR") or platform.system() in ("Windows", "Darwin"):
+        return None  # library default
+    import certifi
+
+    return {"verify": ssl.create_default_context(cafile=certifi.where())}
+
+
 def normalize(vector: list[float]) -> list[float]:
     """Scale to length 1. Gemini embeddings cut to fewer dimensions are NOT unit length;
     normalising makes cosine distance and dot product agree and scores comparable."""
@@ -140,7 +160,7 @@ class GeminiProvider:
         self.embedding_model = embedding_model
         self._client = genai.Client(
             api_key=api_key,
-            http_options=types.HttpOptions(timeout=timeout_seconds * 1000),  # milliseconds
+            http_options=types.HttpOptions(timeout=timeout_seconds * 1000, client_args=tls_client_args()),  # timeout in ms
         )
 
     # ---------- public API ----------
