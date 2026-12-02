@@ -178,3 +178,16 @@ def test_health_reports_pgvector_and_ai(client):
     body = client.get("/api/v1/health").json()
     assert body["pgvector"] not in (None, "missing")  # the test database has the extension
     assert body["ai"] == "not_configured"  # tests never use a real key
+
+
+def test_unexpected_provider_errors_record_the_cause_class():
+    provider = GeminiProvider.__new__(GeminiProvider)
+    provider.model_name = "gemini-test"
+    bucket = monitoring.start_collecting()
+
+    def broken_network():
+        raise ConnectionResetError("details that are not stored")
+
+    with pytest.raises(AIUnavailableError):
+        provider._guard(broken_network, operation="generate_text")
+    assert bucket[0]["error_code"] == "AIUnavailableError:ConnectionResetError"

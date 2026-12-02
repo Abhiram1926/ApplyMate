@@ -261,7 +261,8 @@ class GeminiProvider:
             error = AITimeoutError() if "timeout" in type(exc).__name__.lower() else AIUnavailableError()
             if isinstance(error, AIUnavailableError):
                 logger.exception("Unexpected Gemini error")
-            monitoring.record(operation=operation, model=model, started=started, success=False, error_code=type(error).__name__, items=items)
+            # The cause's CLASS name only (e.g. ConnectError): useful for monitoring, never contains data.
+            monitoring.record(operation=operation, model=model, started=started, success=False, error_code=f"{type(error).__name__}:{type(exc).__name__}"[:64], items=items)
             raise error from exc
         monitoring.record(operation=operation, model=model, started=started, success=True, usage=self._usage(response), items=items)
         return response
