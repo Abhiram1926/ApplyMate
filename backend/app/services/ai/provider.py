@@ -13,6 +13,7 @@ import logging
 import math
 import os
 import platform
+import random
 import ssl
 import time
 from dataclasses import dataclass, field
@@ -122,6 +123,9 @@ class AIProvider(Protocol):
 
 
 EMBED_BATCH_SIZE = 50
+# Retries for temporary Google errors: wait ~1 s, then ~3 s (total worst case ~4 s extra).
+RETRY_DELAYS_SECONDS = (1.0, 3.0)
+RETRYABLE_STATUS_CODES = {500, 502, 503, 504}
 
 
 def tls_client_args() -> dict | None:
@@ -266,26 +270,39 @@ class GeminiProvider:
         return self._guard(lambda: self._client.models.generate_content(model=self.model_name, contents=contents, config=config), operation=operation)
 
     def _guard(self, request, *, operation: str, model: str | None = None, items: int | None = None):
-        """Run one SDK request, measure it (monitoring) and translate every failure into our friendly AI errors."""
+        """Run one SDK request, measure it (monitoring) and translate every failure into our friendly AI errors.
+
+        Temporary errors from Google (500/502/503/504, e.g. "model overloaded") are retried
+        after a short, growing pause with a little randomness (so many users don't retry in
+        lock-step). Each attempt is recorded, so monitoring shows how often retries happen.
+        Quota (429) and request errors (400/401/403/404) are not retried: trying again can't help.
+        """
         from google.genai import errors as genai_errors
 
         model = model or self.model_name
-        started = time.perf_counter()
-        try:
-            response = request()
-        except genai_errors.APIError as exc:
-            error = translate_api_error(exc)
-            monitoring.record(operation=operation, model=model, started=started, success=False, error_code=f"{type(error).__name__}:{getattr(exc, 'code', '')}", items=items)
-            raise error from exc
-        except Exception as exc:  # network problems, timeouts
-            error = AITimeoutError() if "timeout" in type(exc).__name__.lower() else AIUnavailableError()
-            if isinstance(error, AIUnavailableError):
-                logger.exception("Unexpected Gemini error")
-            # The cause's CLASS name only (e.g. ConnectError): useful for monitoring, never contains data.
-            monitoring.record(operation=operation, model=model, started=started, success=False, error_code=f"{type(error).__name__}:{type(exc).__name__}"[:64], items=items)
-            raise error from exc
-        monitoring.record(operation=operation, model=model, started=started, success=True, usage=self._usage(response), items=items)
-        return response
+        for attempt in range(len(RETRY_DELAYS_SECONDS) + 1):
+            started = time.perf_counter()
+            try:
+                response = request()
+            except genai_errors.APIError as exc:
+                code = getattr(exc, "code", None)
+                error = translate_api_error(exc)
+                monitoring.record(operation=operation, model=model, started=started, success=False, error_code=f"{type(error).__name__}:{code or ''}", items=items)
+                if code in RETRYABLE_STATUS_CODES and attempt < len(RETRY_DELAYS_SECONDS):
+                    delay = RETRY_DELAYS_SECONDS[attempt] * random.uniform(0.8, 1.2)
+                    logger.warning("Gemini %s on %s, retrying in %.1fs (attempt %s)", code, operation, delay, attempt + 1)
+                    time.sleep(delay)
+                    continue
+                raise error from exc
+            except Exception as exc:  # network problems, timeouts
+                error = AITimeoutError() if "timeout" in type(exc).__name__.lower() else AIUnavailableError()
+                if isinstance(error, AIUnavailableError):
+                    logger.exception("Unexpected Gemini error")
+                # The cause's CLASS name only (e.g. ConnectError): useful for monitoring, never contains data.
+                monitoring.record(operation=operation, model=model, started=started, success=False, error_code=f"{type(error).__name__}:{type(exc).__name__}"[:64], items=items)
+                raise error from exc
+            monitoring.record(operation=operation, model=model, started=started, success=True, usage=self._usage(response), items=items)
+            return response
 
     @staticmethod
     def _usage(response) -> TokenUsage:

@@ -231,3 +231,54 @@ def test_invalid_gemini_key_is_reported_clearly(client, monkeypatch):
     assert client.get("/api/v1/health").json()["ai"] == "invalid_key"
     with pytest.raises(AIUnavailableError, match="Paste the key again"):
         get_ai_provider()
+
+
+def _api_error(code):
+    from google.genai import errors as genai_errors
+
+    return genai_errors.APIError(code, {"error": {"message": "test"}})
+
+
+def test_temporary_google_errors_are_retried(monkeypatch):
+    from app.services.ai import provider as provider_module
+
+    sleeps = []
+    monkeypatch.setattr(provider_module.time, "sleep", sleeps.append)
+    gemini = GeminiProvider.__new__(GeminiProvider)
+    gemini.model_name = "gemini-test"
+    bucket = monitoring.start_collecting()
+    answers = [_api_error(503), _api_error(503), SimpleNamespace(usage_metadata=None)]
+
+    def flaky():
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    assert gemini._guard(flaky, operation="generate_text") is not None
+    assert len(sleeps) == 2 and sleeps[0] < sleeps[1]  # growing pauses
+    assert [event["success"] for event in bucket] == [False, False, True]  # every attempt is monitored
+
+
+def test_retries_give_up_and_permanent_errors_are_not_retried(monkeypatch):
+    from app.services.ai import provider as provider_module
+
+    sleeps = []
+    monkeypatch.setattr(provider_module.time, "sleep", sleeps.append)
+    gemini = GeminiProvider.__new__(GeminiProvider)
+    gemini.model_name = "gemini-test"
+    monitoring.start_collecting()
+
+    def always(code):
+        def request():
+            raise _api_error(code)
+        return request
+
+    with pytest.raises(AIUnavailableError):
+        gemini._guard(always(503), operation="generate_text")
+    assert len(sleeps) == len(provider_module.RETRY_DELAYS_SECONDS)
+
+    sleeps.clear()
+    with pytest.raises(AIRateLimitedError):
+        gemini._guard(always(429), operation="generate_text")  # quota: retrying can't help
+    assert sleeps == []
