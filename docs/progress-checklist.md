@@ -122,5 +122,8 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] `render.yaml` for Render (free, Singapore) + Neon; secrets via `sync: false`; CI on Python 3.13
 - [x] `scripts/smoke_test.py` (12 read-only checks) verified against a local production-mode server
 - [x] 13 backend + 4 frontend tests; deployment guide rewritten (secrets, Neon branch, monitoring, rollback)
-- [ ] Actual deployment (needs your Render / Vercel / Neon accounts and approval)
+- [x] Deployed (2 Dec 2026) on Vercel (frontend + FastAPI serverless backend) with Neon `production` branch:
+  frontend https://apply-mate-n2da.vercel.app · API https://apply-mate-nu.vercel.app
+- [x] Live smoke test: 12/12 passed (health, DB, pgvector, AI, production mode, headers, auth, hidden docs, CORS)
+- [ ] Optional: set the backend project's production branch to `abhiram` (now: promote previews manually)
 
