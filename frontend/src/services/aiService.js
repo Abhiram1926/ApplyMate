@@ -62,6 +62,21 @@ export async function generateQuestions({ role, experienceLevel, category, count
   return data
 }
 
+// 50+ questions from a saved analysis: three AI calls in parallel on the server, so allow extra time.
+export async function createInterviewPrep({ analysisId, perLevel = 17, experienceLevel = 'junior', force = false }) {
+  const { data } = await apiClient.post(
+    '/ai/interview-prep',
+    { analysis_id: analysisId, per_level: perLevel, experience_level: experienceLevel, force },
+    { timeout: 240000 },
+  )
+  return data
+}
+
+export async function saveInterviewProgress(id, { practiced, bookmarked }) {
+  const { data } = await apiClient.put(`/ai/interview-prep/${id}/progress`, { practiced, bookmarked })
+  return data
+}
+
 export async function evaluateAnswer({ question, answer, role, experienceLevel, category }) {
   const { data } = await apiClient.post(
     '/ai/evaluate-answer',

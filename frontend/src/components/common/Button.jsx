@@ -7,6 +7,9 @@ const VARIANTS = {
   outline: 'border border-slate-300 bg-surface text-ink hover:bg-slate-50',
   ghost: 'text-ink hover:bg-slate-100',
   danger: 'bg-red-600 text-white shadow-sm hover:bg-red-700',
+  // for buttons placed on the dark brand gradient
+  light: 'bg-white text-primary-800 shadow-sm hover:bg-primary-50',
+  onDark: 'border border-white/30 bg-white/10 text-white hover:bg-white/20',
 }
 
 const SIZES = {

@@ -76,6 +76,11 @@ class InterviewQuestion(BaseModel):
         description="An EXACT short quote (3-15 words) copied from the job description that this question tests. "
         "Empty string when no job description was given."
     )
+    question_type: Literal["technical", "scenario", "behavioral", "project"] = Field(
+        default="technical",
+        description="technical = knowledge of a skill; scenario = solve a realistic on-the-job problem; "
+        "behavioral = teamwork/ownership situations; project = how the candidate would apply the skill in their own work",
+    )
     suggested_answer: str = Field(description="A concise model answer a candidate could give")
     key_points: list[str] = Field(description="Points a strong answer should cover")
 

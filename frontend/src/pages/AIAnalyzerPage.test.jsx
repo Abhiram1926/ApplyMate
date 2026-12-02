@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import AIAnalyzerPage from './AIAnalyzerPage'
 import { TestProviders } from '../test/testUtils'
@@ -107,5 +107,27 @@ describe('AIAnalyzerPage', () => {
     aiService.getAIStatus.mockResolvedValue({ configured: false, model: 'gemini' })
     renderPage()
     expect(await screen.findByText(/AI features are not configured yet/i)).toBeInTheDocument()
+  })
+
+  it('turns the analysis into an interview prep set in one click', async () => {
+    aiService.runAnalysis.mockResolvedValue(ANALYSIS)
+    aiService.createInterviewPrep.mockResolvedValue({ id: 'prep1' })
+    render(
+      <TestProviders>
+        <MemoryRouter initialEntries={['/ai/analyzer']}>
+          <Routes>
+            <Route path="/ai/analyzer" element={<AIAnalyzerPage />} />
+            <Route path="/ai/interview-prep" element={<p>Prep page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </TestProviders>,
+    )
+    await userEvent.type(screen.getByLabelText(/^job description/i), JD)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(await screen.findByRole('heading', { name: /prepare for this interview: 51 questions/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /generate interview prep/i }))
+    expect(aiService.createInterviewPrep).toHaveBeenCalledWith({ analysisId: 'an1', perLevel: 17 })
+    expect(await screen.findByText('Prep page')).toBeInTheDocument()
   })
 })

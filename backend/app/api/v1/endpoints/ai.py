@@ -30,6 +30,8 @@ from app.schemas.ai import (
     ChatSessionRename,
     ChatSessionSummary,
     EvaluateAnswerRequest,
+    InterviewPrepProgress,
+    InterviewPrepRequest,
     InterviewQuestionsRequest,
 )
 from app.schemas.common import Page, Pagination
@@ -77,6 +79,20 @@ def optimize_resume(request: AnalysisRequest, user: CurrentUser, db: DbSession, 
 @router.post("/interview-questions", response_model=AnalysisRead, dependencies=[AIRateLimit])
 def interview_questions(request: InterviewQuestionsRequest, user: CurrentUser, db: DbSession, provider: Provider):
     return _read(interview_service.generate_questions(db, user, provider, request), cached=False)
+
+
+@router.post("/interview-prep", response_model=AnalysisRead, dependencies=[AIRateLimit])
+def interview_prep(request: InterviewPrepRequest, user: CurrentUser, db: DbSession, provider: Provider):
+    """50+ questions (beginner / intermediate / advanced) built from a saved resume analysis:
+    its job description, the skills it found on the resume and the gaps it found."""
+    prep, cached = interview_service.generate_prep(db, user, provider, request)
+    return _read(prep, cached)
+
+
+@router.put("/interview-prep/{prep_id}/progress", response_model=InterviewPrepProgress)
+def save_interview_progress(prep_id: uuid.UUID, progress: InterviewPrepProgress, user: CurrentUser, db: DbSession):
+    """Which questions the candidate practiced / bookmarked. No AI call."""
+    return interview_service.save_prep_progress(db, user, prep_id, progress)
 
 
 @router.post("/evaluate-answer", response_model=AnalysisRead, dependencies=[AIRateLimit])

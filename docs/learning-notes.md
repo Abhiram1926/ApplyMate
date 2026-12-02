@@ -1702,3 +1702,51 @@ Analyzer → **Optimize** tab → choose resume + job description → `POST /ai/
 1. **Easy:** add `"springboot": "spring boot"` style aliases for your own field's tools, with a test.
 2. **Medium:** add a "Copy all" button that copies the optimized summary and bullets as plain text.
 3. **Stretch:** use embeddings (Phase 13) as a second opinion for synonyms. Flag a skill as *possibly present* when the similarity is high but the words differ.
+
+---
+
+## Extra: interview prep built from the resume analysis
+
+### A. What did we build?
+After a resume analysis, one click creates a full interview-prep set: 51 questions (17 beginner, 17 intermediate, 17 advanced) about THIS job. The Interview Prep page became a study workspace: readiness ring, per-level progress, search and filters, bookmarks, "random question", and AI feedback on your own answers.
+
+### B. Why?
+Asking the candidate to retype the role and category repeated work the analysis had already done. The analysis already knows the job description, what the resume shows (strengths) and what it lacks (gaps). Reusing it makes the questions more relevant and the flow shorter: analyse → prepare → practise.
+
+### C. Technologies
+- `concurrent.futures.ThreadPoolExecutor`: run the three level batches at the same time.
+- `contextvars.copy_context()`: each thread gets this request's monitoring context, so all three AI calls are recorded.
+- JSONB update by assigning a new dict: how SQLAlchemy notices a change inside a JSON column.
+- React: `useSearchParams` (the open set lives in the URL: `?set=<id>`), a debounced `useEffect` for saving progress, SVG for the progress ring.
+
+### D. Files
+- `backend/app/services/ai/interview_service.py`: `generate_prep`, `save_prep_progress`, `_strengths_and_gaps`.
+- `backend/app/services/ai/prompts.py`: `INTERVIEW_PREP_SYSTEM`. `schemas.py`: `question_type`.
+- `backend/app/api/v1/endpoints/ai.py`: `POST /ai/interview-prep`, `PUT /ai/interview-prep/{id}/progress`.
+- `frontend/src/components/ai/InterviewPrepCTA.jsx`: the "Next step" card on the analyzer.
+- `frontend/src/pages/InterviewPrepPage.jsx`: the redesigned page.
+- Tests: `backend/tests/test_interview_prep.py`, `frontend/src/pages/Phase9Pages.test.jsx`, `AIAnalyzerPage.test.jsx`.
+
+### E. Code explained
+```python
+with ThreadPoolExecutor(max_workers=3) as pool:
+    futures = [pool.submit(contextvars.copy_context().run, batch, level) for level in LEVELS]
+    results = [future.result() for future in futures]
+```
+Each level is one AI call. Run one after another they would take ~3x longer; in threads they overlap because the time is spent waiting on the network. A new thread does NOT inherit ContextVars, so we pass a copy of the current context; the copy still points at the same events list, so monitoring sees all three calls. We ask for 3 extra questions per level because some may be duplicates or fail the JD-quote check, then trim to 17.
+
+Progress: `prep.result = {**prep.result, "progress": saved}`. Changing a key inside the existing dict would not be detected; assigning a new dict is.
+
+### F. Flow
+Analyzer result → "Generate interview prep" → `POST /ai/interview-prep {analysis_id}` → server loads the analysis (JD, strengths, gaps) → 3 parallel AI calls → dedupe + verify + ids → stored as an `interview_questions` analysis → browser goes to `/ai/interview-prep?set=<id>` → ticking "practiced" saves after 600 ms of no clicks.
+
+### G. Testing
+The fake AI returns batches containing a duplicate and an off-topic question; the test checks 6/6/6 after trimming, ids, the removed question, gap topics, that the resume isn't in the prompt, caching, progress filtering, and that a prep set can't be the source of another.
+
+### H. Interview questions
+1. *Why threads and not asyncio here?* The Gemini SDK calls we use are synchronous and the endpoint is a sync FastAPI route; threads overlap the network waits without rewriting the provider.
+2. *What breaks if you forget `copy_context()`?* Monitoring: the threads would see no event bucket, so the AI calls would be missing from usage stats and the daily budget.
+3. *Why not send the resume for interview prep?* Privacy and honesty: the skill lists are enough to target questions, and the model can't borrow details from the resume to invent experience in model answers.
+
+### I. Practice task
+Add a "Mock interview" mode: show one unpractised question at a time with a 2-minute timer, then reveal the model answer and ask "Did you get it?" to mark it practised.
