@@ -1,6 +1,7 @@
 import apiClient from './apiClient'
 
-export const MAX_RESUME_MB = 5
+// Must match the backend's MAX_RESUME_BYTES. Vercel functions accept at most 4.5 MB per request, so 4 there.
+export const MAX_RESUME_MB = Number(import.meta.env.VITE_MAX_RESUME_MB) || 5
 
 export async function listResumes() {
   const { data } = await apiClient.get('/resumes')

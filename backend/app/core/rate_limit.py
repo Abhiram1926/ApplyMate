@@ -43,6 +43,18 @@ limiter = SlidingWindowRateLimiter()
 
 
 def client_ip(request: Request) -> str:
+    """The caller's IP, used as the rate-limit key for login/register.
+
+    Behind a hosting proxy (Vercel), the TCP peer is the proxy, so every user would share
+    one limit. Vercel puts the real client IP in `x-real-ip` (and overwrites any value the
+    client sent). Only trust such a header when TRUSTED_CLIENT_IP_HEADER is set: anywhere
+    else a client could simply send a fake one to dodge the limit.
+    """
+    header = get_settings().TRUSTED_CLIENT_IP_HEADER
+    if header:
+        value = request.headers.get(header, "").split(",")[0].strip()
+        if value:
+            return value
     return request.client.host if request.client else "unknown"
 
 
