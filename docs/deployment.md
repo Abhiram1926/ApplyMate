@@ -32,6 +32,10 @@ Lessons from the first deployment:
 - **Environment variables only apply to new deployments.** Always redeploy after changing them.
 - **A start-up crash shows up only in Runtime Logs** (not Build Logs). The app reports bad settings by name only (`ConfigurationError: … JWT_SECRET_KEY …`) and never prints the values.
 - `DATABASE_URL` copied from a dashboard is cleaned automatically (spaces, quotes, a `psql` prefix).
+- **AI failed in ~15 ms with 0 tokens**, i.e. before reaching Google. Monitoring then recorded `AIUnavailableError:UnicodeEncodeError`: the pasted `GEMINI_API_KEY` contained an invisible character, and HTTP headers must be ASCII. The fix was a clean key. Invisible characters are now stripped, and health reports `ai: invalid_key`.
+- **Then `AIUnavailableError:503`:** the key worked, but Google's model was overloaded. Temporary errors (500/502/503/504) are now retried twice with backoff and jitter. 429 and 4xx are never retried.
+- On Linux the Gemini client gets Mozilla's CA bundle (certifi) explicitly, so HTTPS verification doesn't depend on the server image.
+- Lesson: **measure first**. Latency, token count and the error *class* in `ai_usage_events` turned "AI is broken" into a precise cause twice.
 
 ## 0. Before you start
 - [ ] All tests pass locally:
