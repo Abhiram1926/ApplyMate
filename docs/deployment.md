@@ -19,6 +19,20 @@ The API and the database sit in the same region (Singapore), because every query
 
 Nothing in this repository deploys automatically. Each step below is something you choose to do.
 
+## Live deployment (2 Dec 2026)
+| Part | Where |
+|---|---|
+| Frontend | https://apply-mate-n2da.vercel.app (Vercel project, root `frontend`, preset Vite) |
+| Backend | https://apply-mate-nu.vercel.app (Vercel project, root `backend`, `framework: null` in `backend/vercel.json`) |
+| Database | Neon project, `production` branch (pooled connection) |
+
+Lessons from the first deployment:
+- **Vercel's FastAPI preset passes the rewrite *destination* (`/api/index`) to the app**, so every route returned 404. `"framework": null` in `backend/vercel.json` makes the classic behaviour (original path) explicit.
+- **The import screen uses the repo's default branch.** The repo's `main` had an unrelated one-commit history, so the default branch was switched to `abhiram`.
+- **Environment variables only apply to new deployments.** Always redeploy after changing them.
+- **A start-up crash shows up only in Runtime Logs** (not Build Logs). The app reports bad settings by name only (`ConfigurationError: … JWT_SECRET_KEY …`) and never prints the values.
+- `DATABASE_URL` copied from a dashboard is cleaned automatically (spaces, quotes, a `psql` prefix).
+
 ## 0. Before you start
 - [ ] All tests pass locally:
   - backend: `cd backend && .venv\Scripts\python -m pytest -q`
