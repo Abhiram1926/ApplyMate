@@ -12,6 +12,8 @@ from pydantic import ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
+# Characters that copy/paste silently adds: zero-width space/joiners, BOM, no-break space.
+INVISIBLE_CHARACTERS = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00a0]")
 
 
 class Settings(BaseSettings):
@@ -85,6 +87,22 @@ class Settings(BaseSettings):
         if not value.startswith("postgresql+psycopg://"):
             raise ValueError("must be a PostgreSQL connection string starting with postgresql:// (copy Neon's 'Connection string', not the psql command)")
         return value
+
+    @field_validator("GEMINI_API_KEY")
+    @classmethod
+    def clean_api_key(cls, value: str | None) -> str | None:
+        """Remove invisible characters that copy/paste can add (zero-width spaces, BOM, NBSP).
+        HTTP headers must be ASCII: one hidden character makes EVERY AI request fail."""
+        if value is None:
+            return None
+        value = INVISIBLE_CHARACTERS.sub("", value).strip()
+        return value or None
+
+    @property
+    def gemini_key_valid(self) -> bool:
+        """A usable key is printable ASCII without spaces (checked without ever printing it)."""
+        key = self.GEMINI_API_KEY
+        return bool(key) and key.isascii() and key.isprintable() and " " not in key
 
     @property
     def cors_origins_list(self) -> list[str]:
