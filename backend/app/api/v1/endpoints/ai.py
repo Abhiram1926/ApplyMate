@@ -19,6 +19,8 @@ from app.schemas.ai import (
     AnalysisRead,
     AnalysisRequest,
     AnalysisSummary,
+    AskRequest,
+    AskResponse,
     ChatMessageRead,
     ChatRequest,
     ChatResponse,
@@ -29,7 +31,7 @@ from app.schemas.ai import (
     InterviewQuestionsRequest,
 )
 from app.schemas.common import Page, Pagination
-from app.services.ai import analysis_service, chat_service, interview_service
+from app.services.ai import analysis_service, chat_service, interview_service, rag_service
 from app.services.ai.provider import AIProvider, get_ai_provider
 
 router = APIRouter(prefix="/ai", tags=["AI"])
@@ -70,6 +72,15 @@ def interview_questions(request: InterviewQuestionsRequest, user: CurrentUser, d
 @router.post("/evaluate-answer", response_model=AnalysisRead, dependencies=[AIRateLimit])
 def evaluate_answer(request: EvaluateAnswerRequest, user: CurrentUser, db: DbSession, provider: Provider):
     return _read(interview_service.evaluate_answer(db, user, provider, request), cached=False)
+
+
+# ---------- RAG: ask my documents ----------
+
+
+@router.post("/ask", response_model=AskResponse, dependencies=[AIRateLimit])
+def ask(request: AskRequest, user: CurrentUser, db: DbSession, provider: Provider):
+    """Answer a question from the user's own resumes/job descriptions, with citations."""
+    return rag_service.answer_question(db, user, provider, request.question, request.source_types)
 
 
 # ---------- career assistant ----------

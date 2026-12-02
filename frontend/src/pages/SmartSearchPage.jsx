@@ -8,6 +8,7 @@ import Badge from '../components/common/Badge'
 import Alert from '../components/common/Alert'
 import EmptyState from '../components/common/EmptyState'
 import Spinner from '../components/common/Spinner'
+import AskDocuments from '../components/ai/AskDocuments'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { useToast } from '../hooks/useToast'
 import { getIndexStatus, reindexDocuments, semanticSearch } from '../services/searchService'
@@ -35,6 +36,7 @@ export default function SmartSearchPage() {
   const { showToast } = useToast()
   const status = useApiQuery(() => getIndexStatus(), [])
   const [query, setQuery] = useState('')
+  const [mode, setMode] = useState('search') // 'search' (ranked passages) | 'ask' (RAG answer)
   const [filter, setFilter] = useState('all')
   const [results, setResults] = useState(null)
   const [error, setError] = useState('')
@@ -74,10 +76,32 @@ export default function SmartSearchPage() {
 
   return (
     <>
-      <PageHeader title="Smart Search" description="Search your resumes and job descriptions by meaning, not just exact words." />
+      <PageHeader title="Smart Search" description="Search your resumes and job descriptions by meaning, or ask a question and get an answer with sources." />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
         <div className="space-y-4">
+          <div role="tablist" aria-label="Mode" className="inline-flex rounded-lg bg-slate-100 p-1">
+            {[
+              { id: 'search', label: 'Search' },
+              { id: 'ask', label: 'Ask my documents' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={mode === tab.id}
+                onClick={() => setMode(tab.id)}
+                className={cn('focus-ring rounded-md px-3 py-1.5 text-sm font-medium', mode === tab.id ? 'bg-surface text-primary-800 shadow-sm' : 'text-muted hover:text-ink')}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {mode === 'ask' ? (
+            <AskDocuments />
+          ) : (
+          <>
           <Card>
             <CardBody className="space-y-3">
               <form onSubmit={(event) => { event.preventDefault(); runSearch() }} className="flex gap-2">
@@ -167,6 +191,8 @@ export default function SmartSearchPage() {
                 )
               })}
             </ol>
+          )}
+          </>
           )}
         </div>
 

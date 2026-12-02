@@ -98,7 +98,12 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] 12 backend + 5 frontend tests; live check with real embeddings; CI uses pgvector image
 
 ## Phase 14 – RAG pipeline
-- [ ] Retrieval-grounded answers with citations (assistant + job match), retrieval evaluation
+- [x] RAG service: retrieve (pgvector) → score floor → MMR → context budget → numbered sources → grounded answer
+- [x] Citation validation (invented [S#] removed), honest "not found", no LLM call without sources
+- [x] POST /ai/ask + Smart Search "Ask my documents"; Career Assistant RAG toggle with stored citations
+- [x] Retrieval evaluation (Hit@1/Hit@3/MRR): baseline 0.50/0.80/0.683 vs Gemini 1.0/1.0/1.0; CI regression guard
+- [x] 13 backend + 5 frontend tests; live check with real Gemini (grounded answer + honest refusal)
+- [x] Decision documented: Job Match keeps full resume (short docs don't need retrieval)
 
 ## Phase 15 – Tool-calling agent
 - [ ] Tool registry, Gemini function calling, bounded loop, confirmation for write actions, tool log

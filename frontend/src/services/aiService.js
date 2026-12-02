@@ -71,13 +71,19 @@ export async function evaluateAnswer({ question, answer, role, experienceLevel, 
 
 // ---------- career assistant chat ----------
 
-export async function sendChatMessage({ sessionId, message, includeContext = true }) {
+export async function sendChatMessage({ sessionId, message, includeContext = true, useDocuments = true }) {
   const { data } = await apiClient.post(
     '/ai/chat',
-    { session_id: sessionId || null, message, include_job_search_context: includeContext },
+    { session_id: sessionId || null, message, include_job_search_context: includeContext, use_documents: useDocuments },
     { timeout: AI_TIMEOUT },
   )
-  return data // { session, user_message, assistant_message }
+  return data // { session, user_message, assistant_message (with citations) }
+}
+
+// RAG: answer a question from the user's own documents, with citations.
+export async function askDocuments({ question, sourceTypes }) {
+  const { data } = await apiClient.post('/ai/ask', { question, source_types: sourceTypes?.length ? sourceTypes : null }, { timeout: AI_TIMEOUT })
+  return data // { answer, grounded, citations, sources, total_tokens }
 }
 
 export async function listChatSessions() {

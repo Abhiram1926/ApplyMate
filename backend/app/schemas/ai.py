@@ -79,10 +79,21 @@ class ChatRequest(CleanInput):
     session_id: uuid.UUID | None = None  # omit to start a new conversation
     message: str = Field(min_length=1, max_length=4000)
     include_job_search_context: bool = True
+    use_documents: bool = True  # RAG over the user's resumes and job descriptions
 
 
 class ChatSessionRename(CleanInput):
     title: str = Field(min_length=1, max_length=200)
+
+
+class Citation(BaseModel):
+    label: str  # "S1"
+    source_type: str  # "resume" | "application"
+    source_id: uuid.UUID
+    source_title: str
+    section: str | None
+    snippet: str
+    score: float
 
 
 class ChatMessageRead(ORMModel):
@@ -90,6 +101,20 @@ class ChatMessageRead(ORMModel):
     role: str
     content: str
     created_at: datetime
+    citations: list[Citation] | None = None
+
+
+class AskRequest(CleanInput):
+    question: str = Field(min_length=3, max_length=1000)
+    source_types: list[Literal["resume", "application"]] | None = None
+
+
+class AskResponse(BaseModel):
+    answer: str
+    grounded: bool  # True when the answer cites at least one real source
+    citations: list[Citation]  # sources actually cited, in order
+    sources: list[Citation]  # everything retrieved (for transparency)
+    total_tokens: int | None = None
 
 
 class ChatSessionSummary(ORMModel):
