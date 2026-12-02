@@ -43,6 +43,7 @@ class AnalysisType(StrEnum):
     JOB_MATCH = "job_match"
     INTERVIEW_QUESTIONS = "interview_questions"
     ANSWER_FEEDBACK = "answer_feedback"
+    RESUME_OPTIMIZATION = "resume_optimization"  # tailored rewrite of existing resume content
 
 
 class DocumentSourceType(StrEnum):

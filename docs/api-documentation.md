@@ -113,7 +113,8 @@ Statuses: `wishlist`, `applied`, `assessment`, `interview`, `offer`, `rejected`,
 | GET | `/ai/status` | `{configured, model}` |
 | POST | `/ai/resume-analysis` | `{resume_id?, application_id?, job_description?, force?}`. Uses the default resume if omitted; identical inputs return the cached result (`cached: true`) unless `force` |
 | POST | `/ai/job-match` | Same body |
-| POST | `/ai/interview-questions` | `{role, experience_level, category, count?, application_id?, project_description?}`. Categories: `javascript`, `react`, `python`, `fastapi`, `sql`, `full_stack`, `hr`, `project_based` |
+| POST | `/ai/optimize-resume` | Same body as resume analysis. Rewrites EXISTING resume bullets for the job → `result: {summary, bullets[{original, improved, reason}], skills_to_highlight, missing_skills, tips, truthfulness}`. Rewrites that add skills, tools or numbers not on the resume are removed and listed in `truthfulness.removed` |
+| POST | `/ai/interview-questions` | `{role, experience_level, category, count (3–12), application_id?, job_description?, project_description?}`. Category `job_description` (needs a pasted description or an application) makes every question test the JD. Questions come in `beginner` / `intermediate` / `advanced` levels with `topic`, `jd_reference` (a quote the server verified is in the JD) and `in_resume` (whether your default resume shows the topic; checked locally, the resume isn't sent to the AI) |
 | POST | `/ai/evaluate-answer` | `{question, answer, role, experience_level, category}` → score 1–10, strengths, improvements, improved answer |
 | GET | `/ai/analyses` | History. `type` (repeatable), `application_id`, pagination |
 | GET / DELETE | `/ai/analyses/{id}` | |
@@ -127,6 +128,8 @@ Statuses: `wishlist`, `applied`, `assessment`, `interview`, `offer`, `rejected`,
 | GET / PUT / DELETE | `/ai/chat/sessions/{id}` | PUT body `{title}` |
 
 **Daily budget:** AI endpoints return `429` with code `ai_budget_exceeded` once your tokens since midnight UTC reach `AI_DAILY_TOKEN_LIMIT_PER_USER`.
+
+**Honesty layer:** resume analysis, job match, optimization and interview results include `result.truthfulness = {corrections[], removed[], rule}`: what our code changed after checking the AI's output against your resume and the job description. The resume-analysis score is labelled **Keyword / skill coverage** (`score_breakdown.label`).
 
 Analysis results always include `score_breakdown` (the formula and numbers) and a `disclaimer`: the score is an estimated heuristic, **not** an ATS score or a hiring decision.
 

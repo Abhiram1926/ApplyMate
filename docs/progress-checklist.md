@@ -127,3 +127,10 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Live smoke test: 12/12 passed (health, DB, pgvector, AI, production mode, headers, auth, hidden docs, CORS)
 - [ ] Optional: set the backend project's production branch to `abhiram` (now: promote previews manually)
 
+
+## Extra – Honesty layer (truthful resume help)
+- [x] `truthfulness.py`: AI claims verified against resume text (found/missing both ways, suggestions, projects)
+- [x] Score labelled "Keyword / skill coverage" with formula; missing skills = skills to learn
+- [x] Optimize resume: rewrites existing bullets only; new tools/numbers/unsourced bullets removed and reported
+- [x] Interview questions: job-description category, Beginner/Intermediate/Advanced, verified JD quote, "not on your resume" flag
+- [x] Migration `a7c3e9d41b20` (resume_optimization type); backend + frontend tests; live check with real Gemini

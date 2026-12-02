@@ -66,6 +66,14 @@ def job_match(request: AnalysisRequest, user: CurrentUser, db: DbSession, provid
     return _read(analysis, cached)
 
 
+@router.post("/optimize-resume", response_model=AnalysisRead, dependencies=[AIRateLimit])
+def optimize_resume(request: AnalysisRequest, user: CurrentUser, db: DbSession, provider: Provider):
+    """Tailor existing resume content to a job. Rewrites that add skills, tools or numbers
+    not in the resume are removed by our code and listed in result.truthfulness."""
+    analysis, cached = analysis_service.run_analysis(db, user, provider, request, AnalysisType.RESUME_OPTIMIZATION)
+    return _read(analysis, cached)
+
+
 @router.post("/interview-questions", response_model=AnalysisRead, dependencies=[AIRateLimit])
 def interview_questions(request: InterviewQuestionsRequest, user: CurrentUser, db: DbSession, provider: Provider):
     return _read(interview_service.generate_questions(db, user, provider, request), cached=False)

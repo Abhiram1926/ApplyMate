@@ -60,10 +60,13 @@ def sample_job_match() -> JobMatchAI:
     )
 
 
-def sample_questions(count: int = 2) -> InterviewQuestionsAI:
+def sample_questions(count: int = 2, levels=("beginner", "intermediate", "advanced"), jd_reference: str = "", topic: str = "React") -> InterviewQuestionsAI:
     return InterviewQuestionsAI(
         questions=[
-            InterviewQuestion(question=f"Question {n}?", difficulty="easy", suggested_answer="Answer", key_points=["point"])
+            InterviewQuestion(
+                question=f"Question {n}?", level=levels[(n - 1) % len(levels)], topic=topic, jd_reference=jd_reference,
+                suggested_answer="Answer", key_points=["point"],
+            )
             for n in range(1, count + 1)
         ]
     )
