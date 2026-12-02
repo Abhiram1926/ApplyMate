@@ -1,5 +1,6 @@
 import { CheckCircle2, CircleDashed, Info, Lightbulb, XCircle } from 'lucide-react'
 import ScoreGauge from './ScoreGauge'
+import TruthfulnessNotice from './TruthfulnessNotice'
 import Badge from '../common/Badge'
 import { Card, CardBody, CardHeader } from '../common/Card'
 import { formatDateTime } from '../../utils/format'
@@ -48,7 +49,7 @@ function ScoreExplanation({ analysis }) {
   return (
     <div className="rounded-lg bg-primary-50/60 p-4 text-sm">
       <p className="flex items-center gap-1.5 font-medium text-primary-900">
-        <Info className="size-4" aria-hidden="true" /> How this score was calculated
+        <Info className="size-4" aria-hidden="true" /> {breakdown.label ?? 'Score'}: how it's calculated
       </p>
       <p className="mt-1 text-primary-900/80">{breakdown.method}</p>
       {analysis.analysis_type === 'resume_analysis' && breakdown.by_importance && (
@@ -79,12 +80,14 @@ export default function AnalysisResult({ analysis, actions }) {
       />
       <CardBody className="space-y-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-          <ScoreGauge score={analysis.match_score} />
+          <ScoreGauge score={analysis.match_score} label={result.score_breakdown?.label ?? (isJobMatch ? 'Requirement coverage' : 'Keyword / skill coverage')} />
           <div className="flex-1 space-y-3">
             <p className="text-sm leading-relaxed text-ink">{result.summary}</p>
             <ScoreExplanation analysis={analysis} />
           </div>
         </div>
+
+        <TruthfulnessNotice check={result.truthfulness} />
 
         {isJobMatch ? (
           <>
@@ -109,7 +112,7 @@ export default function AnalysisResult({ analysis, actions }) {
             </Section>
             <div className="grid gap-6 md:grid-cols-2">
               <Section title="Suggested projects"><BulletList items={result.suggested_projects} /></Section>
-              <Section title="Improvements"><BulletList items={result.improvements} /></Section>
+              <Section title="Improvements (using only what's on your resume)"><BulletList items={result.improvements} /></Section>
             </div>
             <Section title="Interview preparation topics"><ChipList items={result.interview_topics} tone="secondary" /></Section>
           </>
@@ -117,7 +120,7 @@ export default function AnalysisResult({ analysis, actions }) {
           <>
             <div className="grid gap-6 md:grid-cols-2">
               <Section title="Matching skills"><ChipList items={result.matching_skills} tone="success" /></Section>
-              <Section title="Missing skills"><ChipList items={result.missing_skills} tone="danger" /></Section>
+              <Section title="Not on your resume (treated as not known)"><ChipList items={result.missing_skills} tone="danger" /></Section>
             </div>
             <Section title="Keyword analysis">
               <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -153,8 +156,8 @@ export default function AnalysisResult({ analysis, actions }) {
               </Section>
             )}
             <div className="grid gap-6 md:grid-cols-2">
-              <Section title="Resume improvement suggestions"><BulletList items={result.improvement_suggestions} /></Section>
-              <Section title="Recommended topics to study"><ChipList items={result.recommended_topics} tone="secondary" /></Section>
+              <Section title="Resume improvements (using only what's on your resume)"><BulletList items={result.improvement_suggestions} /></Section>
+              <Section title="Skills to learn before adding them"><ChipList items={result.recommended_topics} tone="secondary" /></Section>
             </div>
           </>
         )}

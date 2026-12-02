@@ -15,9 +15,10 @@ from app.schemas.ai import AnalysisRequest
 from app.schemas.common import PaginationParams
 from app.services.ai.errors import AIInputError
 from app.services.ai.privacy import prepare_text
-from app.services.ai.prompts import JOB_MATCH_SYSTEM, RESUME_ANALYSIS_SYSTEM, resume_job_prompt
+from app.services.ai import truthfulness
+from app.services.ai.prompts import JOB_MATCH_SYSTEM, RESUME_ANALYSIS_SYSTEM, RESUME_OPTIMIZATION_SYSTEM, resume_job_prompt
 from app.services.ai.provider import AIProvider, AIResult
-from app.services.ai.schemas import DISCLAIMER, JobMatchAI, ResumeAnalysisAI, keyword_score, requirement_score
+from app.services.ai.schemas import DISCLAIMER, JobMatchAI, ResumeAnalysisAI, ResumeOptimizationAI, keyword_score, requirement_score
 from app.services.ownership import get_owned
 
 MIN_JOB_DESCRIPTION_CHARS = 50
@@ -78,13 +79,22 @@ def run_analysis(db: Session, user: User, provider: AIProvider, request: Analysi
     max_chars = get_settings().AI_MAX_INPUT_CHARS
     prompt = resume_job_prompt(prepare_text(resume.extracted_text, max_chars), prepare_text(job_description, max_chars), user.target_role)
 
+    # The AI drafts; OUR code then checks every claim against the real resume text
+    # (truthfulness.py) and only then computes the score from the corrected data.
     result: AIResult
+    breakdown: dict | None
     if kind == AnalysisType.RESUME_ANALYSIS:
         result = provider.generate_json(system=RESUME_ANALYSIS_SYSTEM, prompt=prompt, schema=ResumeAnalysisAI)
+        check = truthfulness.verify_resume_analysis(result.data, resume.extracted_text)
         breakdown = keyword_score(result.data.keywords)
-    else:
+    elif kind == AnalysisType.JOB_MATCH:
         result = provider.generate_json(system=JOB_MATCH_SYSTEM, prompt=prompt, schema=JobMatchAI)
+        check = truthfulness.verify_job_match(result.data, resume.extracted_text)
         breakdown = requirement_score(result.data.requirements)
+    else:
+        result = provider.generate_json(system=RESUME_OPTIMIZATION_SYSTEM, prompt=prompt, schema=ResumeOptimizationAI, temperature=0.3)
+        check = truthfulness.verify_optimization(result.data, resume.extracted_text, job_description)
+        breakdown = None
 
     analysis = AIAnalysis(
         user_id=user.id,
@@ -94,8 +104,9 @@ def run_analysis(db: Session, user: User, provider: AIProvider, request: Analysi
         title=_title(application, job_description),
         job_description=job_description,
         input_hash=input_hash,
-        match_score=breakdown["score"],
-        result=result.data.model_dump() | {"score_breakdown": breakdown, "disclaimer": DISCLAIMER, "resume_title": resume.title},
+        match_score=breakdown["score"] if breakdown else None,
+        result=result.data.model_dump()
+        | {"score_breakdown": breakdown, "truthfulness": check, "disclaimer": DISCLAIMER, "resume_title": resume.title},
         model_name=result.model,
         prompt_tokens=result.usage.prompt_tokens,
         output_tokens=result.usage.output_tokens,

@@ -1634,3 +1634,71 @@ Deployment:
 1. **Easy:** add a `GET /ai/usage/today` endpoint returning only `tokens_today` and the limit, and show "x% of today's AI budget used" in the sidebar.
 2. **Medium:** add an alert. If more than 20% of AI calls in the last 15 minutes failed, log a `WARNING ai_error_spike` line (Render can notify on log patterns).
 3. **Stretch:** estimate cost. Add a price table per model (input and output price per million tokens) to settings, and show estimated spend per feature in the usage card. Label it clearly as an estimate.
+
+---
+
+## Extra: the honesty layer (truthful resume help)
+
+### A. What are we building?
+ApplyMate follows one rule that general AI assistants don't: **if a skill or experience isn't on your resume, the candidate doesn't have it.** That rule is enforced in four places:
+1. **Resume analysis:** suggestions may only improve how *existing* content is presented. Missing skills become *skills to learn*, never *things to add*.
+2. **Score label:** **Keyword / skill coverage**, with the formula shown, so nobody mistakes it for an ATS or hiring score.
+3. **Optimize resume (new):** a job-tailored rewrite of the candidate's *own* bullets, shown before and after.
+4. **Interview prep:** questions based on the job description, in **Beginner / Intermediate / Advanced** levels. Each one quotes the JD line it tests, and topics missing from your resume are flagged *study this first*.
+
+### B. Why?
+Ask a general chatbot to "tailor my resume to this job" and it adds the job's skills, whether you have them or not. That leads to resumes that fail in the interview. Telling the AI "don't invent things" helps, but **a prompt is a request, not a guarantee**. So ApplyMate verifies the AI's output in plain code.
+
+### C. Technologies
+Deterministic text checks in Python (normalisation, aliases, word sets), Pydantic structured output, and a hand-written Alembic migration for a CHECK-constraint enum.
+
+### D. Files
+- `services/ai/truthfulness.py`: all the checks.
+- `services/ai/schemas.py`: `ResumeOptimizationAI`, question `level` / `topic` / `jd_reference`, score `label`.
+- `services/ai/prompts.py`: `HONESTY_RULES`, `RESUME_OPTIMIZATION_SYSTEM`, the levelled interview prompt.
+- `analysis_service.py`, `interview_service.py`: verify before saving.
+- `POST /ai/optimize-resume`; migration `a7c3e9d41b20` (new `resume_optimization` analysis type).
+- Frontend:
+  - `TruthfulnessNotice.jsx` ("Checked against your resume", plus what was removed and why),
+  - `ResumeOptimization.jsx`,
+  - the Optimize tab in the analyzer,
+  - levelled interview questions.
+- Tests: `tests/test_truthfulness.py` (the fake AI deliberately lies), plus frontend tests.
+
+### E. Code explained
+
+**1. "Mentioned" is defined precisely.** Text is normalised: lower-case, punctuation split, plurals, and aliases like JS/JavaScript, Postgres/PostgreSQL, ReactJS/React.js. A term counts as mentioned when all of its *meaningful* words appear. "AWS basics" is about `aws`; "REST API integration" is about `rest api`.
+
+**2. Verifying a resume analysis.**
+- Every "found in resume" claim is re-checked **in both directions**, so an invented "found" and a missed "found" both get corrected.
+- The score is computed from the *corrected* keywords.
+- Suggestions that mention a skill missing from the resume are removed, and those skills move to "Skills to learn".
+- Projects that aren't on the resume are removed.
+
+**3. Verifying an optimized resume.** A rewritten bullet is rejected if:
+- its `original` isn't really in the resume (fuzzy quote match),
+- it adds a **technical name** that appears in the JD but not the resume (Docker, AWS, TypeScript…),
+- it adds a **number** that isn't in the resume ("raised coverage to 95%"). Placeholders like `[X%]` are allowed.
+
+Summary sentences and tips are filtered the same way.
+
+**4. Verifying interview questions.** Each question must quote the JD (`jd_reference`), and our code checks that the quote is really there. The topic is compared with your default resume **on our server**; the resume isn't sent to the AI for this.
+
+**5. Transparency.** Every change is returned as `truthfulness.corrections` / `removed` and shown in a "Checked against your resume" panel. The product shows its work instead of silently editing.
+
+### F. Flow: Optimize resume
+Analyzer → **Optimize** tab → choose resume + job description → `POST /ai/optimize-resume` → Gemini drafts the rewrite (honesty rules in the prompt) → `verify_optimization` removes anything invented → saved → before/after cards with **Copy** buttons, "learn first, don't add" skills, and the removal report.
+
+### G. Testing
+- `pytest tests/test_truthfulness.py -v`: the fake model claims Docker it doesn't have, suggests adding TypeScript, invents "95% coverage", rewrites a bullet that isn't in the resume, and asks about Kubernetes for a JD that never mentions it. Every case is caught.
+- **Live (real Gemini, rolled back):** the analysis suggested only reordering and `[X]` placeholders; the optimized bullets all came from the real resume; 6 questions split 2/2/2, each quoting the JD; TypeScript and Docker flagged as not on the resume. A 503 during the run was retried automatically.
+
+### H. Interview questions
+1. **How do you stop an LLM from inventing resume content?** Prompt rules, plus verification in code of every claim against the source text (quotes, skill mentions, new names, new numbers), and an audit of what was removed.
+2. **Why not just trust a well-written prompt?** Models follow instructions *usually*. Anything that matters, like honesty on a resume, needs a deterministic check.
+3. **What are the limits of your keyword matching?** It's lexical. Synonyms outside the alias list ("containerisation" vs "Docker") can be missed. The trade-off is that it's explainable and fast, and the UI says exactly what it checked.
+
+### I. Practice tasks
+1. **Easy:** add `"springboot": "spring boot"` style aliases for your own field's tools, with a test.
+2. **Medium:** add a "Copy all" button that copies the optimized summary and bullets as plain text.
+3. **Stretch:** use embeddings (Phase 13) as a second opinion for synonyms. Flag a skill as *possibly present* when the similarity is high but the words differ.

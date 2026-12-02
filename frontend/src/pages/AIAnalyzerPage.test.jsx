@@ -77,8 +77,8 @@ describe('AIAnalyzerPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
     expect(aiService.runAnalysis).toHaveBeenCalledWith('resume_analysis', expect.objectContaining({ resumeId: 'r1', jobDescription: JD }))
-    expect(await screen.findByRole('img', { name: /estimated match score 56 out of 100/i })).toBeInTheDocument()
-    expect(screen.getByText(/how this score was calculated/i)).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: /keyword \/ skill coverage: 56 out of 100/i })).toBeInTheDocument()
+    expect(screen.getByText(/how it's calculated/i)).toBeInTheDocument()
     expect(screen.getByText(/5 of 9 weighted points/i)).toBeInTheDocument()
     expect(screen.getByText(/not an ATS score/i)).toBeInTheDocument()
     const table = screen.getByRole('table', { name: /keywords/i })

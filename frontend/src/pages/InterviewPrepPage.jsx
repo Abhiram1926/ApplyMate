@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, MessagesSquare, Send, Sparkles } from 'lucide-react'
+import { BookOpen, ChevronDown, FileText, MessagesSquare, Send, Sparkles } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -11,6 +11,7 @@ import Alert from '../components/common/Alert'
 import EmptyState from '../components/common/EmptyState'
 import Spinner from '../components/common/Spinner'
 import AIStatusBanner from '../components/ai/AIStatusBanner'
+import TruthfulnessNotice from '../components/ai/TruthfulnessNotice'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { useAuth } from '../hooks/useAuth'
 import { useForm } from '../hooks/useForm'
@@ -22,6 +23,7 @@ import { rules } from '../utils/validation'
 import { cn } from '../utils/cn'
 
 export const CATEGORIES = [
+  { value: 'job_description', label: 'Based on a job description (recommended)' },
   { value: 'javascript', label: 'JavaScript' },
   { value: 'react', label: 'React' },
   { value: 'python', label: 'Python' },
@@ -39,11 +41,19 @@ const LEVELS = [
   { value: 'senior', label: 'Senior (5+ years)' },
 ]
 
-const DIFFICULTY_TONE = { easy: 'success', medium: 'warning', hard: 'danger' }
+export const LEVEL_META = {
+  beginner: { label: 'Beginner', tone: 'success', hint: 'Definitions and basics' },
+  intermediate: { label: 'Intermediate', tone: 'warning', hint: 'Applying it, trade-offs, debugging' },
+  advanced: { label: 'Advanced', tone: 'danger', hint: 'Design, performance, edge cases' },
+}
+// Question sets saved before levels existed used easy / medium / hard.
+const OLD_DIFFICULTY = { easy: 'beginner', medium: 'intermediate', hard: 'advanced' }
+export const levelOf = (question) => question.level ?? OLD_DIFFICULTY[question.difficulty] ?? 'intermediate'
 
 const SCHEMA = {
   role: [rules.required('Enter the role you are preparing for'), rules.minLength(2, 'Too short')],
   projectDescription: [[(value, all) => all.category !== 'project_based' || value.trim().length >= 20, 'Describe your project (at least 20 characters)']],
+  jobDescription: [[(value, all) => all.category !== 'job_description' || Boolean(all.applicationId) || value.trim().length >= 50, 'Paste the job description (at least 50 characters) or choose an application']],
 }
 
 export default function InterviewPrepPage() {
@@ -53,7 +63,7 @@ export default function InterviewPrepPage() {
   const history = useApiQuery(() => listAnalyses({ types: ['interview_questions'], pageSize: 10 }), [])
 
   const form = useForm(
-    { role: user?.target_role ?? '', experienceLevel: 'junior', category: 'react', count: '5', applicationId: '', projectDescription: '' },
+    { role: user?.target_role ?? '', experienceLevel: 'junior', category: 'job_description', count: '6', applicationId: '', jobDescription: '', projectDescription: '' },
     SCHEMA,
   )
 
@@ -83,8 +93,15 @@ export default function InterviewPrepPage() {
                 {form.values.category === 'project_based' && (
                   <Textarea label="Your project" rows={4} placeholder="What it does, tech stack, your role, challenges…" {...field('projectDescription')} />
                 )}
-                <Select label="Tailor to an application (optional)" placeholder="No: general questions" options={(applications.data?.items ?? []).map((item) => ({ value: item.id, label: `${item.job_title} @ ${item.company.name}` }))} {...field('applicationId')} />
-                <Select label="Number of questions" options={['3', '5', '8', '10'].map((n) => ({ value: n, label: n }))} {...field('count')} />
+                <Select label={form.values.category === 'job_description' ? 'Application' : 'Tailor to an application (optional)'} placeholder="None: paste a description instead" options={(applications.data?.items ?? []).map((item) => ({ value: item.id, label: `${item.job_title} @ ${item.company.name}` }))} {...field('applicationId')} />
+                <Textarea
+                  label={form.values.category === 'job_description' ? 'Job description' : 'Job description (optional)'}
+                  rows={5}
+                  placeholder="Paste the job description: every question will test something it asks for."
+                  hint={form.values.applicationId && !form.values.jobDescription.trim() ? "Leave empty to use the application's saved description." : undefined}
+                  {...field('jobDescription')}
+                />
+                <Select label="Number of questions" hint="Split evenly into beginner, intermediate and advanced." options={['3', '6', '9', '12'].map((n) => ({ value: n, label: `${n} (${n / 3} per level)` }))} {...field('count')} />
                 <Button type="submit" className="w-full" leftIcon={Sparkles} loading={form.submitting}>
                   {form.submitting ? 'Generating…' : 'Generate questions'}
                 </Button>
@@ -119,12 +136,7 @@ export default function InterviewPrepPage() {
           {form.submitting ? (
             <Card><CardBody className="py-16 text-center"><Spinner label="Generating questions…" /></CardBody></Card>
           ) : questionSet ? (
-            <>
-              <p className="text-sm text-muted">{questionSet.title}</p>
-              {questionSet.result.questions.map((question, index) => (
-                <QuestionCard key={`${questionSet.id}-${index}`} number={index + 1} question={question} meta={questionSet.result} />
-              ))}
-            </>
+            <QuestionSet questionSet={questionSet} />
           ) : (
             <Card>
               <EmptyState icon={MessagesSquare} title="No questions yet" description="Choose a role, level and category, then generate a practice set." />
@@ -132,6 +144,41 @@ export default function InterviewPrepPage() {
           )}
         </div>
       </div>
+    </>
+  )
+}
+
+// Questions grouped Beginner -> Intermediate -> Advanced, numbered continuously.
+function QuestionSet({ questionSet }) {
+  const { result } = questionSet
+  let number = 0
+  return (
+    <>
+      <div className="space-y-2">
+        <p className="text-sm text-muted">{questionSet.title}</p>
+        {result.based_on_job_description && (
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            <FileText className="size-3.5" aria-hidden="true" /> Every question quotes the line of the job description it tests.
+          </p>
+        )}
+        {result.truthfulness && <TruthfulnessNotice check={result.truthfulness} />}
+      </div>
+      {Object.entries(LEVEL_META).map(([level, meta]) => {
+        const questions = result.questions.filter((question) => levelOf(question) === level)
+        if (!questions.length) return null
+        return (
+          <section key={level} aria-labelledby={`level-${level}`} className="space-y-3">
+            <h2 id={`level-${level}`} className="flex items-center gap-2 pt-2 text-sm font-semibold text-ink">
+              <Badge tone={meta.tone}>{meta.label}</Badge>
+              <span className="font-normal text-muted">{meta.hint} · {questions.length} question{questions.length === 1 ? '' : 's'}</span>
+            </h2>
+            {questions.map((question) => {
+              number += 1
+              return <QuestionCard key={`${questionSet.id}-${number}`} number={number} question={question} meta={result} />
+            })}
+          </section>
+        )
+      })}
     </>
   )
 }
@@ -162,9 +209,20 @@ function QuestionCard({ number, question, meta }) {
     <Card>
       <CardBody className="space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-medium text-ink"><span className="text-muted">{number}.</span> {question.question}</h2>
-          <Badge tone={DIFFICULTY_TONE[question.difficulty]}>{question.difficulty}</Badge>
+          <h3 className="font-medium text-ink"><span className="text-muted">{number}.</span> {question.question}</h3>
+          <Badge tone={LEVEL_META[levelOf(question)].tone}>{LEVEL_META[levelOf(question)].label}</Badge>
         </div>
+        {(question.topic || question.jd_reference || question.in_resume === false) && (
+          <div className="space-y-1 text-xs text-muted">
+            {question.topic && <p>Topic: <span className="font-medium text-ink">{question.topic}</span></p>}
+            {question.jd_reference && <p>From the job description: <q className="italic">{question.jd_reference}</q></p>}
+            {question.in_resume === false && (
+              <p className="flex items-center gap-1 text-amber-800">
+                <BookOpen className="size-3.5" aria-hidden="true" /> Not on your resume: study this before the interview.
+              </p>
+            )}
+          </div>
+        )}
 
         <button type="button" aria-expanded={showAnswer} onClick={() => setShowAnswer((value) => !value)} className="focus-ring inline-flex items-center gap-1 rounded text-sm font-medium text-primary-700 hover:text-primary-900">
           <ChevronDown className={cn('size-4 transition-transform', showAnswer && 'rotate-180')} aria-hidden="true" />

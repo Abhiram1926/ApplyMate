@@ -56,12 +56,47 @@ describe('InterviewPrepPage', () => {
     renderWithProviders(<InterviewPrepPage />)
     expect(screen.getByLabelText(/job role/i)).toHaveValue('Frontend Developer')
 
+    await userEvent.selectOptions(screen.getByLabelText(/category/i), 'react')
     await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
     expect(aiService.generateQuestions).toHaveBeenCalledWith(expect.objectContaining({ role: 'Frontend Developer', category: 'react', experienceLevel: 'junior' }))
     expect(await screen.findByText('What is the virtual DOM?')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /show suggested answer/i }))
     expect(screen.getByText('A lightweight copy of the DOM.')).toBeInTheDocument()
+  })
+
+  it('defaults to job-description questions and requires a job description', async () => {
+    renderWithProviders(<InterviewPrepPage />)
+    expect(screen.getByLabelText(/category/i)).toHaveValue('job_description')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
+    expect(screen.getByLabelText(/^job description/i)).toHaveAccessibleDescription(/paste the job description/i)
+    expect(aiService.generateQuestions).not.toHaveBeenCalled()
+  })
+
+  it('groups job-description questions by level with their JD reference', async () => {
+    aiService.generateQuestions.mockResolvedValue({
+      id: 'q2',
+      title: 'Based on a job description · Frontend Developer (junior)',
+      result: {
+        role: 'Frontend Developer', experience_level: 'junior', category: 'job_description', based_on_job_description: true,
+        truthfulness: { corrections: [], removed: [{ item: 'Off-topic question?', reason: "Its job-description reference isn't in the job description." }], rule: 'rule' },
+        questions: [
+          { question: 'What is JSX?', level: 'beginner', topic: 'React', jd_reference: 'Build UIs with React', suggested_answer: 'a', key_points: [], in_resume: true },
+          { question: 'How would you containerise the app?', level: 'advanced', topic: 'Docker', jd_reference: 'Deploy with Docker', suggested_answer: 'b', key_points: [], in_resume: false },
+        ],
+      },
+    })
+    renderWithProviders(<InterviewPrepPage />)
+    await userEvent.type(screen.getByLabelText(/^job description/i), 'We need a junior developer to build UIs with React and deploy with Docker containers.')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
+
+    expect(aiService.generateQuestions).toHaveBeenCalledWith(expect.objectContaining({ category: 'job_description', jobDescription: expect.stringContaining('React') }))
+    expect(await screen.findByRole('heading', { name: /beginner/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /advanced/i })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /intermediate/i })).not.toBeInTheDocument()
+    expect(screen.getByText('Deploy with Docker')).toBeInTheDocument()
+    expect(screen.getByText(/not on your resume: study this/i)).toBeInTheDocument()
+    expect(screen.getByText(/our checks corrected 1 item/i)).toBeInTheDocument()
   })
 
   it('requires a project description for project-based interviews', async () => {
@@ -76,6 +111,7 @@ describe('InterviewPrepPage', () => {
     aiService.generateQuestions.mockResolvedValue(QUESTION_SET)
     aiService.evaluateAnswer.mockResolvedValue({ result: { score: 7, verdict: 'Good start.', strengths: ['Clear'], improvements: ['Mention diffing'], improved_answer: 'Better.' } })
     renderWithProviders(<InterviewPrepPage />)
+    await userEvent.selectOptions(screen.getByLabelText(/category/i), 'react')
     await userEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
     await userEvent.type(await screen.findByLabelText('Your answer'), 'It is an in-memory representation of the UI.')
     await userEvent.click(screen.getByRole('button', { name: 'Get feedback' }))

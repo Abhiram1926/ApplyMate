@@ -54,7 +54,7 @@ class AIStatus(BaseModel):
 
 ExperienceLevel = Literal["intern", "junior", "mid", "senior"]
 InterviewCategory = Literal[
-    "javascript", "react", "python", "fastapi", "sql", "full_stack", "hr", "project_based"
+    "job_description", "javascript", "react", "python", "fastapi", "sql", "full_stack", "hr", "project_based"
 ]
 
 
@@ -62,9 +62,16 @@ class InterviewQuestionsRequest(CleanInput):
     role: str = Field(min_length=2, max_length=120)
     experience_level: ExperienceLevel = "junior"
     category: InterviewCategory
-    count: int = Field(default=5, ge=1, le=10)
-    application_id: uuid.UUID | None = None  # optional: tailor to this job's description
+    count: int = Field(default=6, ge=3, le=12)  # split across beginner / intermediate / advanced
+    application_id: uuid.UUID | None = None  # use this application's saved job description
+    job_description: str | None = Field(default=None, max_length=30000)  # ...or paste one
     project_description: str | None = Field(default=None, max_length=3000)  # for project-based interviews
+
+    @model_validator(mode="after")
+    def need_job_description(self):
+        if self.category == "job_description" and not self.application_id and not (self.job_description or "").strip():
+            raise ValueError("Paste a job description or choose an application for job-description questions")
+        return self
 
 
 class EvaluateAnswerRequest(CleanInput):

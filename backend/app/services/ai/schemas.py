@@ -34,8 +34,11 @@ class ResumeAnalysisAI(BaseModel):
     relevant_experience: list[str] = Field(description="Experience from the resume relevant to this job")
     keywords: list[KeywordItem] = Field(description="8-20 key requirements from the job description")
     project_relevance: list[ProjectRelevance] = Field(description="Projects that appear in the resume only")
-    improvement_suggestions: list[str] = Field(description="Honest, specific resume improvements; never invent experience")
-    recommended_topics: list[str] = Field(description="Topics to study to close the gaps")
+    improvement_suggestions: list[str] = Field(
+        description="How to better PRESENT what the resume already contains (wording, structure, quantifying real results, ordering). "
+        "Never suggest adding a skill, tool or experience that is not in the resume."
+    )
+    recommended_topics: list[str] = Field(description="Skills from the job description that are NOT in the resume: things to learn")
 
 
 # ---------- Job match ----------
@@ -59,9 +62,20 @@ class JobMatchAI(BaseModel):
 # ---------- Interview preparation (Phase 9) ----------
 
 
+Level = Literal["beginner", "intermediate", "advanced"]
+
+
 class InterviewQuestion(BaseModel):
     question: str
-    difficulty: Literal["easy", "medium", "hard"]
+    level: Level
+    topic: str = Field(
+        description="The main skill or technology tested, written as it would appear in a skills list: "
+        "usually 1-2 words such as 'React', 'TypeScript', 'Jest', 'Docker', 'SQL'. Not a sub-concept like 'React props'."
+    )
+    jd_reference: str = Field(
+        description="An EXACT short quote (3-15 words) copied from the job description that this question tests. "
+        "Empty string when no job description was given."
+    )
     suggested_answer: str = Field(description="A concise model answer a candidate could give")
     key_points: list[str] = Field(description="Points a strong answer should cover")
 
@@ -76,6 +90,23 @@ class AnswerFeedbackAI(BaseModel):
     strengths: list[str]
     improvements: list[str]
     improved_answer: str
+
+
+# ---------- Resume optimization ----------
+
+
+class RewrittenBullet(BaseModel):
+    original: str = Field(description="The bullet or sentence copied EXACTLY from the resume")
+    improved: str = Field(description="The same fact, better worded for this job. No new skills, tools, employers or numbers.")
+    reason: str = Field(description="Why this version fits the job description better")
+
+
+class ResumeOptimizationAI(BaseModel):
+    summary: str = Field(description="A 2-3 sentence professional summary built ONLY from facts in the resume, aimed at this job")
+    bullets: list[RewrittenBullet] = Field(description="5-12 existing resume bullets rewritten for this job")
+    skills_to_highlight: list[str] = Field(description="Skills that are IN the resume AND relevant to the job, most relevant first")
+    missing_skills: list[str] = Field(description="Skills the job asks for that are NOT in the resume. These must not appear anywhere else.")
+    tips: list[str] = Field(description="Structure/formatting tips (section order, length, keywords to keep). No new content.")
 
 
 # ---------- Scoring: computed by OUR code, not by the AI ----------
@@ -105,7 +136,12 @@ def keyword_score(keywords: list[KeywordItem]) -> dict:
         "matched_weight": matched,
         "total_weight": total,
         "by_importance": by_importance,
-        "method": "Weighted share of job-description keywords found in your resume (high=3, medium=2, low=1).",
+        "label": "Keyword / skill coverage",
+        "method": (
+            "Keyword / skill coverage: the weighted share of the job description's keywords and skills that your resume shows "
+            "(high importance = 3 points, medium = 2, low = 1). Every 'found' is checked against your resume text by our code. "
+            "It is not an ATS score."
+        ),
     }
 
 
@@ -119,7 +155,8 @@ def requirement_score(requirements: list[RequirementMatch]) -> dict:
         "earned_weight": earned,
         "total_weight": total,
         "counts": counts,
-        "method": "Must-have requirements count double; met = full credit, partial = half, missing = none.",
+        "label": "Requirement coverage",
+        "method": "Requirement coverage: must-have requirements count double; met = full credit, partial = half, missing = none.",
     }
 
 

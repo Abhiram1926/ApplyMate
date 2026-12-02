@@ -20,7 +20,8 @@ function analysisPayload({ resumeId, applicationId, jobDescription, force }) {
 }
 
 export async function runAnalysis(mode, input) {
-  const path = mode === 'job_match' ? '/ai/job-match' : '/ai/resume-analysis'
+  const paths = { job_match: '/ai/job-match', resume_optimization: '/ai/optimize-resume', resume_analysis: '/ai/resume-analysis' }
+  const path = paths[mode] ?? paths.resume_analysis
   const { data } = await apiClient.post(path, analysisPayload(input), { timeout: AI_TIMEOUT })
   return data
 }
@@ -44,7 +45,7 @@ export async function deleteAnalysis(id) {
 
 // ---------- interview preparation ----------
 
-export async function generateQuestions({ role, experienceLevel, category, count, applicationId, projectDescription }) {
+export async function generateQuestions({ role, experienceLevel, category, count, applicationId, jobDescription, projectDescription }) {
   const { data } = await apiClient.post(
     '/ai/interview-questions',
     {
@@ -53,6 +54,7 @@ export async function generateQuestions({ role, experienceLevel, category, count
       category,
       count: Number(count),
       application_id: applicationId || null,
+      job_description: jobDescription?.trim() || null,
       project_description: projectDescription?.trim() || null,
     },
     { timeout: AI_TIMEOUT },
