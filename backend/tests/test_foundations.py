@@ -142,3 +142,11 @@ def test_configuration_errors_never_contain_secret_values(monkeypatch):
     message = str(error.value)
     assert "DATABASE_URL" in message and "postgresql://" in message
     assert "hunter2" not in message and "AIza" not in message and "short" not in message
+
+
+def test_gemini_key_invisible_characters_are_removed_and_bad_keys_detected():
+    clean = Settings(GEMINI_API_KEY="﻿​AIzaTestKey123  ", _env_file=None)
+    assert clean.GEMINI_API_KEY == "AIzaTestKey123" and clean.gemini_key_valid
+    bad = Settings(GEMINI_API_KEY="AIzaTest–Key", _env_file=None)  # an en dash, e.g. from autocorrect
+    assert not bad.gemini_key_valid
+    assert Settings(GEMINI_API_KEY="  ", _env_file=None).GEMINI_API_KEY is None

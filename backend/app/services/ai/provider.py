@@ -324,6 +324,10 @@ def _cached_provider(api_key: str, model: str, timeout: int, embedding_model: st
 def get_ai_provider() -> AIProvider:
     """FastAPI dependency. Tests override it with a fake provider."""
     settings = get_settings()
+    if settings.GEMINI_API_KEY and not settings.gemini_key_valid:
+        raise AIUnavailableError(
+            "GEMINI_API_KEY contains characters that are not allowed (often an invisible character copied with it). Paste the key again."
+        )
     if not settings.GEMINI_API_KEY:
         raise AINotConfiguredError()
     return _cached_provider(settings.GEMINI_API_KEY, settings.GEMINI_MODEL, settings.GEMINI_TIMEOUT_SECONDS, settings.GEMINI_EMBEDDING_MODEL)

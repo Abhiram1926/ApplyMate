@@ -33,7 +33,7 @@ def health_check(response: Response, db: Session = Depends(get_db)) -> dict:
         "api": "ok",
         "database": "ok" if database_ok else "unreachable",
         "pgvector": vector or "missing",
-        "ai": "configured" if settings.GEMINI_API_KEY else "not_configured",
+        "ai": ("configured" if settings.gemini_key_valid else "invalid_key") if settings.GEMINI_API_KEY else "not_configured",
         "environment": settings.ENVIRONMENT,
         "version": "v1",
     }

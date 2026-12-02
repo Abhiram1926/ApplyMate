@@ -222,3 +222,12 @@ def test_gemini_client_receives_the_tls_settings(monkeypatch):
     monkeypatch.delenv("SSL_CERT_DIR", raising=False)
     gemini = provider_module.GeminiProvider("test-key", "gemini-test", 30)  # no network call on construction
     assert gemini._client._api_client._http_options.client_args["verify"] is not None
+
+
+def test_invalid_gemini_key_is_reported_clearly(client, monkeypatch):
+    from app.services.ai.provider import get_ai_provider
+
+    monkeypatch.setattr(get_settings(), "GEMINI_API_KEY", "AIza–broken")
+    assert client.get("/api/v1/health").json()["ai"] == "invalid_key"
+    with pytest.raises(AIUnavailableError, match="Paste the key again"):
+        get_ai_provider()
