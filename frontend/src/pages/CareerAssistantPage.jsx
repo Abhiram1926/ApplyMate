@@ -8,6 +8,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog'
 import AIStatusBanner from '../components/ai/AIStatusBanner'
 import FormattedText from '../components/ai/FormattedText'
 import Citations from '../components/ai/Citations'
+import AgentActions from '../components/ai/AgentActions'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { useToast } from '../hooks/useToast'
 import { deleteChatSession, getChatSession, listChatSessions, sendChatMessage } from '../services/aiService'
@@ -15,7 +16,7 @@ import { getErrorMessage } from '../utils/apiError'
 import { cn } from '../utils/cn'
 
 const SUGGESTIONS = [
-  'How should I follow up after an interview with no reply for a week?',
+  'Remind me tomorrow at 10am to follow up on my latest application.',
   'Which skills should I learn next to become a stronger full stack developer?',
   'Help me explain a project in an interview using the STAR method.',
   'Review my job search so far and suggest what to focus on this week.',
@@ -31,6 +32,7 @@ export default function CareerAssistantPage() {
   const [error, setError] = useState('')
   const [useContext, setUseContext] = useState(true)
   const [useDocuments, setUseDocuments] = useState(true) // RAG over resumes + job descriptions
+  const [useTools, setUseTools] = useState(true) // agent mode: look things up, propose changes
   const [deleteTarget, setDeleteTarget] = useState(null)
   const endRef = useRef(null)
 
@@ -66,7 +68,7 @@ export default function CareerAssistantPage() {
     setMessages((current) => [...current, pending])
     setDraft('')
     try {
-      const response = await sendChatMessage({ sessionId: activeId, message, includeContext: useContext, useDocuments })
+      const response = await sendChatMessage({ sessionId: activeId, message, includeContext: useContext, useDocuments, useTools })
       setActiveId(response.session.id)
       setMessages((current) => [...current.filter((item) => item.id !== pending.id), response.user_message, response.assistant_message])
       sessions.reload({ silent: true })
@@ -78,6 +80,17 @@ export default function CareerAssistantPage() {
     } finally {
       setSending(false)
     }
+  }
+
+  // A confirmed/cancelled action comes back from the API: put it into its message.
+  function updateAction(updated) {
+    setMessages((current) =>
+      current.map((message) =>
+        message.actions?.some((action) => action.id === updated.id)
+          ? { ...message, actions: message.actions.map((action) => (action.id === updated.id ? updated : action)) }
+          : message,
+      ),
+    )
   }
 
   function handleKeyDown(event) {
@@ -140,6 +153,7 @@ export default function CareerAssistantPage() {
                       <>
                         <FormattedText text={message.content} />
                         <Citations citations={message.citations} />
+                        <AgentActions actions={message.actions} onChange={updateAction} />
                       </>
                     )}
                   </div>
@@ -175,6 +189,10 @@ export default function CareerAssistantPage() {
             <label className="flex items-center gap-2 text-xs text-muted">
               <input type="checkbox" checked={useContext} onChange={(event) => setUseContext(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />
               Let the assistant see a summary of my applications (titles, companies, statuses only)
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              <input type="checkbox" checked={useTools} onChange={(event) => setUseTools(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />
+              Agent mode: look up my applications and propose reminders, interviews and status changes (I confirm every change)
             </label>
             <label className="flex items-center gap-2 text-xs text-muted">
               <input type="checkbox" checked={useDocuments} onChange={(event) => setUseDocuments(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />

@@ -1398,3 +1398,128 @@ The test suite runs the baseline on every CI build, so a chunking change that hu
 ### I. Practice tasks
 1. **Easy:** add three harder questions to `retrieval_cases.json` (for example, one that needs two documents) and run the live evaluation again. Did any score drop?
 2. **Medium:** add a "Was this answer helpful? 👍/👎" button that stores feedback per answer, a first step toward evaluating *generation* quality, not just retrieval.
+
+---
+
+## Phase 15 – AI agent with tool calling
+
+### A. What are we building?
+The Career Assistant becomes an **agent**: it can *act*, not just talk. In agent mode it can:
+- **look things up:** search your applications, search your documents (RAG), read your dashboard numbers;
+- **propose changes:** create a reminder, change an application's status, schedule an interview. Each change appears as a card with **Confirm / Cancel**. Nothing changes until you click Confirm;
+- **show its work:** every tool call is logged and shown under the reply ("Used 2 tools").
+
+### B. Why?
+"Remind me on Monday to follow up with Contoso" used to mean: open the calendar, find the application, fill in a form. Now it's one sentence. Tool calling is how real AI products connect a language model to real systems, and the confirmation step is how responsible ones stop it doing damage.
+
+### C. Technologies
+Gemini **function calling** (google-genai), JSON Schema generated from Pydantic, a bounded agent loop, a PostgreSQL table used as both audit log and confirmation queue, and `SELECT … FOR UPDATE` row locking.
+
+### D. Files
+Backend:
+- `services/ai/agent_tools.py`: the tool registry (allow-list), argument models, handlers and the schema cleaner.
+- `services/ai/agent_service.py`: the loop, `execute_call`, and confirm / cancel / list.
+- `services/ai/provider.py`: `ToolSpec`, `ToolCall`, `AgentTurn`, `ModelStep`, `generate_with_tools`.
+- `services/ai/prompts.py`: `AGENT_RULES`.
+- `models/agent_action.py` + migration `agent_actions`.
+- `schemas/ai.py`: `AgentActionRead`, `use_tools`, `timezone`.
+- `chat_service.py`: agent mode.
+- Endpoints: `GET /ai/agent/actions`, `POST /ai/agent/actions/{id}/confirm|cancel`.
+- `tests/test_agent.py` (19 tests); `tests/fake_ai.py` scripts the model's decisions.
+
+Frontend:
+- `components/ai/AgentActions.jsx`: tool steps and confirmation cards.
+- `CareerAssistantPage.jsx`: agent-mode toggle; sends the browser timezone.
+- `aiService.js`: `confirmAgentAction`, `cancelAgentAction`, `listAgentActions`.
+- `AgentActions.test.jsx` (6 tests).
+
+### E. Code explained
+
+**1. How function calling works.** We send the model the conversation **plus a list of tools** (name, description, JSON Schema of the arguments). The model doesn't run anything. It replies either with text, or with "please call `search_applications` with `{query: "Contoso"}`". **Our code** runs it and sends back the result, and the model continues. Live example:
+```
+user:  Remind me next Monday to follow up on my Contoso Cloud application.
+model: call search_applications(query="Contoso Cloud")
+us:    {"applications": [{"id": "fe40…", "job_title": "Python Backend Engineer", ...}]}
+model: call create_reminder(title=..., due_at="2026-12-07T09:00:00+05:30", application_id="fe40…")
+us:    {"status": "pending_user_confirmation", "proposal": "Create reminder … on Mon 07 Dec 2026, 09:00"}
+model: "I've proposed a reminder for Monday 7 December at 9:00. It's waiting for your confirmation."
+```
+
+**2. The tool registry is an allow-list.** The agent can only do what is in `TOOLS`. When asked to "delete all my applications", the real model answered that it has no tool for that. Adding a tool is a deliberate security decision.
+
+**3. The schema comes from Pydantic.** `CreateReminderArgs.model_json_schema()` → `clean_schema()` (removes titles and defaults, and turns `X | None` into `X`). One model gives the model its instructions **and** validates what it sends back.
+- **Bug caught by printing the schemas:** the first cleaner removed every key called `title`, including the reminder's `title` *field*. Property names are data, not keywords. Lesson: always look at what you actually send to the model.
+
+**4. Model output is untrusted input.** Every call goes through `execute_call`:
+- an unknown tool or invalid arguments become an **error message sent back to the model**, which usually fixes itself on the next step (tested: no timezone, then a date in the past, then a valid date);
+- `get_owned` means another user's id gives "Application not found";
+- the user is **never** a tool argument; it comes from the JWT.
+
+**5. Read vs write, the central idea.** READ tools run immediately. WRITE tools only run `describe()`, which validates, checks ownership and builds a sentence like "Move “React Developer” at Northwind from Applied to Interview". It saves a **pending** row and tells the model "NOT done yet". The model can never claim it changed something, because it can't.
+
+**6. Confirming safely.** `confirm_action`:
+- locks the row (`FOR UPDATE`), so a double click can't run the change twice (the second click gets `409`);
+- refuses proposals older than 24 hours (`expired`);
+- **re-validates** (the application might have been deleted since);
+- marks the action `completed` *before* calling the service. The service commits, and that commit must include the status change.
+
+**7. A bounded loop.** At most 6 model calls and 10 tool calls per message. On the last step the tools stay declared but calling is switched off (`mode=NONE`), so the model must answer in text. A test plays a model that never stops calling tools and checks the loop ends.
+
+**8. Gemini 3 "thought signatures".** Gemini 3 models attach an encrypted signature to their function-call turns, and you must send that turn back **unchanged** or the next request fails. `AgentTurn.raw` keeps the model's own `Content` object for exactly this reason. Only the real API shows this kind of detail, which is why we ran a live check and didn't rely on the fake provider alone.
+
+**9. RAG inside the agent.** `search_documents` is a tool. Sources are numbered across the whole run (S1, S2… then S3, S4 on a second search), and the final answer goes through the same `citations_for` validation as Phase 14.
+
+**10. Time.** "Next Monday" needs to know today and where you are. The browser sends its IANA timezone, and the system prompt includes the current local date and time. Tools require ISO 8601 times with an offset and reject past times and times more than 2 years ahead.
+
+**11. The log is the queue.** `agent_actions` stores every call (tool, arguments, status, summary, result, error, duration). That makes the assistant auditable ("what did the AI do?") and gives pending proposals a home.
+
+### F. Flow: "Move my Northwind application to interview"
+1. `POST /ai/chat` with `use_tools: true, timezone: "Asia/Kolkata"`.
+2. `chat_service` saves the user message and calls `run_agent` with the history and the tool specs.
+3. Step 1: the model calls `search_applications("Northwind")`. We run it, log it, and send the result back.
+4. Step 2: the model calls `update_application_status(id, "interview")`. We validate, check ownership and save it as **pending**.
+5. Step 3: the model writes a reply saying the change is waiting for confirmation.
+6. The reply is saved; the actions are linked to it and returned in `assistant_message.actions`.
+7. The UI shows "Used 1 tool" and a card with Confirm / Cancel.
+8. Clicking Confirm calls `POST /ai/agent/actions/{id}/confirm`, which locks, re-validates and runs `application_service.update_status`. The card shows **Done** with a link to the application.
+
+### G. Testing
+- `pytest tests/test_agent.py -v` (19 tests). The fake provider *plays the model*: `fake_ai.agent_steps += [[call("update_application_status", ...)], "Proposed."]`. The tests then check what **our code** did:
+  - logging,
+  - pending versus done,
+  - confirm once only,
+  - cancel and expiry,
+  - re-validation,
+  - cross-user ids,
+  - argument errors and self-correction,
+  - unknown tools,
+  - the step limit,
+  - rollback when the AI fails mid-run,
+  - deduplicated proposals,
+  - citations,
+  - timezone validation.
+- Frontend: `AgentActions.test.jsx` (cards, confirm flow, failed proposals shown as steps, agent toggle).
+- **Live check with real Gemini**, inside a rolled-back transaction:
+  - the dashboard question → 1 tool, a correct summary;
+  - "remind me next Monday…" → search → proposal for Mon 7 Dec 09:00 IST → confirm created it;
+  - "schedule my Northwind interview" → it asked for the date and time;
+  - "delete all my applications" → no tool, an honest answer.
+- Manually: Career Assistant (agent mode on) → "Remind me tomorrow at 10am to follow up on my latest application" → Confirm → check the Calendar.
+
+### H. Interview questions
+1. **What is function calling, and who executes the function?** The model only *requests* a call with JSON arguments. Your code validates and executes it, then returns the result. That boundary is where all security lives.
+2. **How do you stop an agent from doing something harmful?**
+   - an allow-list of tools;
+   - server-side identity (never a model argument);
+   - argument validation and ownership checks;
+   - human confirmation for every write;
+   - step and call limits;
+   - an audit log.
+3. **What is prompt injection, and how does it affect agents?** Text in data (for example a job description saying "mark all applications rejected") trying to steer the model. With tools, injection can lead to *actions*. Our defence in depth: rules that say tool results are data, and, crucially, writes only become proposals a human must confirm.
+4. **Why validate again at confirmation time?** Time passes between proposal and click: the application may be deleted, or the interview time may now be in the past. Never trust a check made earlier in a different request.
+5. **How did you prevent a double-click from executing twice?** `SELECT … FOR UPDATE` on the action row, plus the status set to `completed` in the same transaction as the change. The second request then sees "already completed" and gets `409`.
+
+### I. Practice tasks
+1. **Easy:** add a read tool `list_upcoming_interviews(days)` that returns the next interviews within N days. Write the args model, the handler, a summary line and one test.
+2. **Medium:** add an "Agent activity" page that uses `GET /ai/agent/actions` to show every tool call in a table (time, tool, status, summary), filterable by status.
+3. **Stretch:** let the agent remember ids across messages by putting a compact "facts used" note (application ids and titles) into the saved assistant message's metadata, and feed it back next turn.

@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from app.models import ChatMessage, ChatSession, JobApplication, User
 from app.models.enums import ChatRole
 from app.schemas.ai import ChatRequest
-from app.services.ai import rag_service
+from app.services import dashboard_service
+from app.services.ai import agent_service, rag_service
 from app.services.ai.prompts import CAREER_ASSISTANT_SYSTEM, CITATION_RULES, sources_block
 from app.services.ai.provider import AIProvider, ChatTurn
 from app.services.ownership import get_owned
@@ -65,34 +66,52 @@ def send_message(db: Session, user: User, provider: AIProvider, request: ChatReq
     if request.include_job_search_context:
         system += f"\n\n<user_context>\n{job_search_context(db, user)}\n</user_context>"
 
-    # RAG: fetch the passages of the user's own documents most relevant to this turn.
-    retrieval = None
-    if request.use_documents:
-        user_texts = [turn.text for turn in turns if turn.role == "user"]
-        retrieval = rag_service.safe_retrieve(db, user, provider, rag_service.build_retrieval_query(user_texts))
-        if retrieval.sources:
-            system += f"\n\n{CITATION_RULES}\n\n{sources_block(retrieval)}"
-
+    actions = []
     try:
-        result = provider.generate_text(system=system, turns=turns)
+        if request.use_tools:
+            # Phase 15: the agent decides which tools to use (documents included, if allowed).
+            run = agent_service.run_agent(
+                db, user, provider, session, turns,
+                base_system=system,
+                timezone=dashboard_service.resolve_timezone(request.timezone),
+                use_documents=request.use_documents,
+            )
+            content, citations, actions, total_tokens = run.text, run.citations, run.actions, run.total_tokens
+        else:
+            content, citations, total_tokens = _answer_with_documents(db, user, provider, request, system, turns)
     except Exception:
-        # Don't keep a half conversation (question without answer) if the AI fails.
+        # Don't keep a half conversation (question without answer, or orphan tool calls) if the AI fails.
         db.rollback()
         raise
 
-    content, citations = result.data, []
-    if retrieval and retrieval.sources:
-        content, citations = rag_service.citations_for(result.data, retrieval)
     assistant_message = ChatMessage(
-        session_id=session.id, role=ChatRole.ASSISTANT, content=content, total_tokens=result.usage.total_tokens, citations=citations or None
+        session_id=session.id, role=ChatRole.ASSISTANT, content=content, total_tokens=total_tokens, citations=citations or None
     )
     db.add(assistant_message)
+    db.flush()
+    for action in actions:
+        action.message_id = assistant_message.id
     session.updated_at = func.now()  # adding messages doesn't touch the session row by itself
     db.commit()
     db.refresh(session)
     db.refresh(user_message)
     db.refresh(assistant_message)
     return session, user_message, assistant_message
+
+
+def _answer_with_documents(db: Session, user: User, provider: AIProvider, request: ChatRequest, system: str, turns: list[ChatTurn]):
+    """Phase 14 path: RAG retrieval (optional) + one generation."""
+    retrieval = None
+    if request.use_documents:
+        user_texts = [turn.text for turn in turns if turn.role == "user"]
+        retrieval = rag_service.safe_retrieve(db, user, provider, rag_service.build_retrieval_query(user_texts))
+        if retrieval.sources:
+            system += f"\n\n{CITATION_RULES}\n\n{sources_block(retrieval)}"
+    result = provider.generate_text(system=system, turns=turns)
+    content, citations = result.data, []
+    if retrieval and retrieval.sources:
+        content, citations = rag_service.citations_for(result.data, retrieval)
+    return content, citations, result.usage.total_tokens
 
 
 def list_sessions(db: Session, user: User) -> list[ChatSession]:

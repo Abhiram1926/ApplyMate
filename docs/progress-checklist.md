@@ -106,7 +106,12 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Decision documented: Job Match keeps full resume (short docs don't need retrieval)
 
 ## Phase 15 – Tool-calling agent
-- [ ] Tool registry, Gemini function calling, bounded loop, confirmation for write actions, tool log
+- [x] Tool registry: 3 read tools (applications, documents, dashboard) + 3 write tools (reminder, status, interview), schemas generated from Pydantic
+- [x] Gemini function calling (manual execution, thought signatures preserved), bounded loop (6 steps / 10 calls)
+- [x] Write tools only propose; confirm/cancel endpoints with row lock, re-validation and 24 h expiry
+- [x] `agent_actions` table = tool-call log + confirmation queue; actions shown under each reply
+- [x] Career Assistant agent mode (default on) with Confirm / Cancel cards; browser timezone sent
+- [x] 19 backend + 6 frontend tests; live check with real Gemini (multi-step search → proposal → confirm, asks for missing info, refuses unsupported actions)
 
 ## Phase 16 – Cloud AI deployment
 - [ ] Deploy with pgvector, secrets, AI monitoring
