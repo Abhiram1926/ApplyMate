@@ -45,6 +45,11 @@ class AnalysisType(StrEnum):
     ANSWER_FEEDBACK = "answer_feedback"
 
 
+class DocumentSourceType(StrEnum):
+    RESUME = "resume"
+    APPLICATION = "application"
+
+
 class ChatRole(StrEnum):
     USER = "user"
     ASSISTANT = "assistant"

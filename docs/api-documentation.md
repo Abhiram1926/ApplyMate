@@ -97,6 +97,14 @@ Statuses: `wishlist`, `applied`, `assessment`, `interview`, `offer`, `rejected`,
 | GET | `/dashboard/summary?tz=Asia/Kolkata` | Totals, this month, shortlisted, rejected, upcoming interviews, offers, response rate (+ explanation), upcoming events, recent applications |
 | GET | `/dashboard/analytics?tz=…` | Weekly applications (12 weeks), status distribution, monthly activity (6 months) |
 
+### Semantic search (Phase 13)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/search` | `{query, source_types?: ["resume","application"], limit?}` → chunks ranked by cosine similarity (`score` 0–1, relative). AI rate limited; 503 without a key |
+| GET | `/search/status` | `{configured, embedding_model, searchable_sources, indexed_sources, stale_sources, total_chunks}` |
+| POST | `/search/reindex` | Re-embeds changed documents only → `{sources, chunks_embedded}` |
+| GET | `/search/similar-applications/{id}` | Up to 5 applications closest in meaning (stored vectors, no AI call) |
+
 ### AI (rate limited per user; 503 `ai_not_configured` without `GEMINI_API_KEY`)
 | Method | Path | Body / notes |
 |---|---|---|

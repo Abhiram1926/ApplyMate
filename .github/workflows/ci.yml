@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17   # PostgreSQL 17 + the pgvector extension (needed since Phase 13)
         env:
           POSTGRES_USER: applymate
           POSTGRES_PASSWORD: applymate

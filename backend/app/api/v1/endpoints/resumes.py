@@ -9,10 +9,11 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, Response, UploadFile, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, OptionalAIProvider
 from app.core.config import get_settings
 from app.schemas.resume import ResumeDetail, ResumeRead, ResumeUpdate
 from app.services import resume_service
+from app.services.ai import indexing_service
 
 router = APIRouter(prefix="/resumes", tags=["Resumes"])
 
@@ -27,10 +28,13 @@ async def upload_resume(
     user: CurrentUser,
     db: DbSession,
     file: Annotated[UploadFile, File(description="PDF resume, max 5 MB")],
+    embedder: OptionalAIProvider,
     title: Annotated[str | None, Form(max_length=200)] = None,
 ):
     data = await resume_service.read_upload(file, get_settings().MAX_RESUME_BYTES)
-    return resume_service.create_resume(db, user, data=data, filename=file.filename, title=title)
+    resume = resume_service.create_resume(db, user, data=data, filename=file.filename, title=title)
+    indexing_service.safe_sync(db, user, embedder, indexing_service.resume_document(resume_service.get_resume_with_text(db, user, resume.id)))
+    return resume
 
 
 @router.get("/{resume_id}", response_model=ResumeDetail)
@@ -54,8 +58,10 @@ def download_resume(resume_id: uuid.UUID, user: CurrentUser, db: DbSession):
 
 
 @router.put("/{resume_id}", response_model=ResumeDetail)
-def rename_resume(resume_id: uuid.UUID, data: ResumeUpdate, user: CurrentUser, db: DbSession):
-    return resume_service.rename_resume(db, user, resume_id, data.title)
+def rename_resume(resume_id: uuid.UUID, data: ResumeUpdate, user: CurrentUser, db: DbSession, embedder: OptionalAIProvider):
+    resume = resume_service.rename_resume(db, user, resume_id, data.title)
+    indexing_service.safe_sync(db, user, embedder, indexing_service.resume_document(resume))  # title is in every chunk header
+    return resume
 
 
 @router.put("/{resume_id}/default", response_model=ResumeDetail)

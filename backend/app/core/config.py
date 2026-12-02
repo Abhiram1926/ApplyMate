@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str | None = None
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_TIMEOUT_SECONDS: int = 60
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     AI_MAX_INPUT_CHARS: int = 24000  # cap on resume/JD text sent to the model (cost + token control)
 
     @field_validator("DATABASE_URL", "TEST_DATABASE_URL")

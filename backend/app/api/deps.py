@@ -52,3 +52,13 @@ def ai_rate_limit(user: CurrentUser) -> None:
 
 
 AIRateLimit = Depends(ai_rate_limit)
+
+
+def _optional_provider():
+    from app.services.ai.provider import get_optional_ai_provider
+
+    return get_optional_ai_provider()
+
+
+# The AI provider, or None when GEMINI_API_KEY is missing (used for best-effort indexing).
+OptionalAIProvider = Annotated[object | None, Depends(_optional_provider)]

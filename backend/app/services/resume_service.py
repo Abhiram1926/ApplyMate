@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session, undefer
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, PayloadTooLargeError, ValidationAppError
 from app.models import Resume, User
+from app.models.enums import DocumentSourceType
+from app.services.ai import indexing_service
 from app.services.ownership import get_owned
 from app.utils.pdf import PDFValidationError, safe_display_filename, validate_and_extract
 
@@ -110,6 +112,7 @@ def set_default(db: Session, user: User, resume_id: uuid.UUID) -> Resume:
 def delete_resume(db: Session, user: User, resume_id: uuid.UUID) -> None:
     resume = get_resume(db, user, resume_id)
     was_default = resume.is_default
+    indexing_service.delete_source(db, user, DocumentSourceType.RESUME, resume.id)
     db.delete(resume)
     db.flush()
     if was_default:  # promote the newest remaining resume
