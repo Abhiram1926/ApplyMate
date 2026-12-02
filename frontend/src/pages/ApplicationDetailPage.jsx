@@ -11,6 +11,7 @@ import { StatusBadge } from '../components/common/Badge'
 import StatusSelect from '../components/applications/StatusSelect'
 import ApplicationFormModal from '../components/applications/ApplicationFormModal'
 import InterviewsSection from '../components/applications/InterviewsSection'
+import SimilarApplications from '../components/applications/SimilarApplications'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { useToast } from '../hooks/useToast'
 import { deleteApplication, getApplication, updateApplicationStatus } from '../services/applicationsService'
@@ -101,6 +102,7 @@ export default function ApplicationDetailPage() {
           )}
         </div>
 
+        <div className="space-y-6">
         <Card className="h-fit">
           <CardHeader title="Details" action={<StatusBadge status={application.status} />} />
           <CardBody className="space-y-5">
@@ -124,6 +126,8 @@ export default function ApplicationDetailPage() {
             )}
           </CardBody>
         </Card>
+        <SimilarApplications applicationId={application.id} />
+        </div>
       </div>
 
       <ApplicationFormModal

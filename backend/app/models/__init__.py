@@ -6,6 +6,7 @@ Alembic and the tests import `app.models` so that ALL tables are known.
 from app.models.ai_analysis import AIAnalysis
 from app.models.chat import ChatMessage, ChatSession
 from app.models.company import Company
+from app.models.document_chunk import DocumentChunk
 from app.models.interview import Interview
 from app.models.job_application import JobApplication
 from app.models.reminder import Reminder
@@ -17,6 +18,7 @@ __all__ = [
     "ChatMessage",
     "ChatSession",
     "Company",
+    "DocumentChunk",
     "Interview",
     "JobApplication",
     "Reminder",

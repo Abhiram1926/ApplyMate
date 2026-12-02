@@ -1174,3 +1174,111 @@ Follow the post-deploy checklist in `docs/deployment.md`: health, register and l
 ### I. Practice tasks
 1. **Easy:** add a "Last deployed version" by returning `APP_VERSION` (an env var) from `/health` and showing it on the System status page.
 2. **Medium:** deploy it yourself following `docs/deployment.md`, then set `autoDeployTrigger: checksPass` so Render waits for CI.
+
+---
+
+## Phase 13 – Embeddings and a vector database (pgvector)
+
+### A. What are we building?
+Every resume and job description is split into chunks, turned into **embeddings** (768 numbers that represent meaning) with Gemini, and stored in PostgreSQL using **pgvector**. On top of that:
+- **Smart Search** finds passages by meaning,
+- **Similar applications** shows the closest jobs on each application page,
+- an **index status / reindex** panel shows whether everything is indexed.
+
+### B. Why?
+Keyword search misses synonyms. A query for "server-side API development with databases" should find a job description that says "REST APIs with FastAPI and PostgreSQL schemas". Embeddings capture that. They're also the foundation for RAG (Phase 14) and the agent's search tool (Phase 15).
+
+### C. Technologies
+| Tool | Role |
+|---|---|
+| **Gemini `gemini-embedding-001`** | Text → vector; `output_dimensionality=768`; task types `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY` |
+| **pgvector 0.8** | `vector(768)` column, `<=>` cosine distance, **HNSW** index |
+| **Neon** | Managed cloud PostgreSQL with pgvector (the Windows installer doesn't ship it) |
+| **`pgvector` Python package** | SQLAlchemy `Vector` type and `.cosine_distance()` |
+
+### D. Files
+Backend:
+- `models/document_chunk.py`: the table.
+- `alembic/versions/…document_chunks…py`: the migration, which also enables the extension.
+- `utils/chunking.py`
+- `services/ai/indexing_service.py`
+- `services/ai/search_service.py`
+- `services/ai/provider.py`: `embed()`, `normalize()`, `get_optional_ai_provider()`.
+- `schemas/search.py`, `endpoints/search.py`.
+- Hooks in the application and resume endpoints and services.
+- `tests/test_search.py` (12 tests); the fake embedder in `tests/fake_ai.py`.
+
+Frontend: `services/searchService.js`, `pages/SmartSearchPage.jsx`, `components/applications/SimilarApplications.jsx`, plus tests.
+
+### E. Concepts and code explained
+
+**1. What an embedding is.** A function from text to a point in 768-dimensional space, where *closeness = similar meaning*. We measure closeness with **cosine similarity** (the angle between two vectors):
+```latex
+\cos(\theta) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}
+```
+With unit-length vectors this is just the dot product. pgvector's `<=>` returns cosine **distance** = 1 − similarity.
+
+**2. Normalization.** Gemini vectors cut to 768 dimensions are not unit length (we measured a norm of 0.593). `normalize()` divides by the length, so scores are comparable and cosine and dot product agree.
+
+**3. Task types (asymmetric retrieval).** Stored chunks are embedded as `RETRIEVAL_DOCUMENT` and questions as `RETRIEVAL_QUERY`. The model is trained to place a *question* near the *passage that answers it*, not near other questions.
+
+**4. Chunking** (`chunk_text`):
+- Split at recognised headings (SKILLS, Experience:, Requirements…).
+- Pack paragraphs up to about 1,000 characters.
+- Split oversized paragraphs at sentence boundaries.
+- Carry about 150 characters of overlap into the next chunk.
+
+Why chunk at all? One vector for a whole resume blurs everything together. Per-section vectors let search point to *the part* that matches. Each chunk also keeps its `section` for display.
+
+**5. Contextual chunk headers.** We embed `"Resume: Frontend v2\nSection: Projects\n\n<chunk>"`. A chunk saying "3 years" means more when the model knows which document and section it came from.
+
+**6. Cost control and correctness:**
+- `content_hash = sha256(model + embedded text)`: if a source's chunk hashes are unchanged, there's **no AI call**. A Kanban status move never re-embeds (tested).
+- `source_hash` (title + text + model) detects **stale** sources for the status panel. The first version used `updated_at`, but a status change updates that column without changing any words, so every Kanban move would have looked stale. We caught this during design.
+- Personal data is redacted before embedding, so stored chunks contain no emails or phone numbers.
+
+**7. Best-effort indexing.** Indexing runs right after a save, through `get_optional_ai_provider()`, which returns `None` without a key. If the AI fails, `safe_sync` rolls back *only the indexing* and logs a warning. **The save still succeeds**, the status panel shows "1 document needs indexing", and **Reindex** repairs it. The trade-off is that a save waits about 300 ms for one embedding call. The scalable alternative is a background job queue (Phase 16 discussion).
+
+**8. The HNSW index and filtering.** HNSW is an approximate nearest-neighbour *graph*: it hops through neighbours instead of comparing against every row (fast, approximate). Pitfall: with `WHERE user_id = me`, a plain index scan finds about 40 nearest rows across *all* users and *then* filters, so you could get too few results. pgvector 0.8's `SET LOCAL hnsw.iterative_scan = 'relaxed_order'` keeps scanning until enough rows pass the filter.
+
+**9. Deletes in one transaction.** `source_id` points at either a resume or an application, so a foreign key isn't possible (it's polymorphic). The services delete chunks **inside the same transaction** as the source, which means search can never return text from deleted documents (tested). Deleting the user still cascades through `user_id`.
+
+**10. Similar applications.** We average an application's chunk vectors into one "profile" vector, normalize it, search other applications' chunks, and keep the best score per application. It uses stored vectors only, so there's **no AI call**.
+
+**11. Scores are relative, not percentages.** Live data showed unrelated job descriptions scoring about 0.75–0.81. The ranking is meaningful, but "81% match" would mislead. So the UI shows a bar **relative to the top result** plus the raw score as a tooltip. Our live check also found a genuine near-tie (0.8073 vs 0.8070): the frontend job lists Python and FastAPI as nice-to-haves, so it really is close to the backend job.
+
+**12. Fake embeddings for tests.** "Feature hashing" maps each word to one of 768 slots, then normalizes. Texts that share words get similar vectors, so ranking tests are meaningful offline. Tests also block real AI by default (`no_real_ai` fixture), because a real key now lives in `.env`.
+
+### F. Flow: saving a job description, then searching
+1. `PUT /applications/{id}` → service saves and commits.
+2. `safe_sync`: build the document → redact → chunk → hash. If unchanged, stop. Otherwise call `embed(RETRIEVAL_DOCUMENT)`, then delete the old chunks and insert the new ones in one transaction.
+3. Later, `POST /search {"query": "..."}` → `embed(RETRIEVAL_QUERY)` → `SET LOCAL hnsw.iterative_scan` → `SELECT … ORDER BY embedding <=> :q LIMIT 8 WHERE user_id = me` → score = 1 − distance → results with a source link and section.
+
+### G. Testing
+- `pytest tests/test_search.py -v` (12 tests) covers:
+  - chunking,
+  - indexing with redaction and context headers,
+  - no re-embedding of unchanged text,
+  - ranking and filters,
+  - **cross-user isolation**,
+  - similarity without AI calls,
+  - chunk removal on delete,
+  - AI failure → reindex,
+  - "not configured".
+- `npm test` (5 new tests).
+- Manually:
+  1. Open **Smart Search**.
+  2. Try "roles focused on accessibility", then filter to Resumes.
+  3. Open an application to see **Similar applications**.
+  4. Edit a job description and watch the index status.
+
+### H. Interview questions
+1. **What is an embedding and how do you compare two?** A vector representation of meaning. Compare with cosine similarity; pgvector's `<=>` gives cosine distance.
+2. **Why chunk documents, and how did you choose chunk size and overlap?** Model input limits and retrieval precision. About 1,000 characters at section boundaries with about 150 overlap keeps a chunk focused on one topic while preserving context across cuts.
+3. **Why pgvector instead of a dedicated vector database?** One database, one backup, transactional consistency with the source rows, and the same `user_id` authorization. A dedicated vector database makes sense at much larger scale.
+4. **What is HNSW and what's the filtering pitfall?** An approximate nearest-neighbour graph index. Filters are applied after the index scan, so use iterative scans (pgvector ≥ 0.8) or partitioning to guarantee enough results per user.
+5. **How do you avoid re-embedding unchanged content?** Content hashes per chunk (including the model name). Skip when they're equal; re-embed when the text or the model changes.
+
+### I. Practice tasks
+1. **Easy:** show the number of chunks per resume on the Resumes page (add a count to the resumes list query).
+2. **Medium:** add **hybrid search**: also run a PostgreSQL full-text query (`to_tsvector`/`websearch_to_tsquery`) and merge both rankings with Reciprocal Rank Fusion: `score = Σ 1/(60 + rank)`.

@@ -1,9 +1,18 @@
 """A fake AI provider for tests: no network, no API key, no cost, fully predictable.
 
+Fake embeddings: every word is hashed into one of 768 slots ("feature hashing"), then the
+vector is normalised. Texts sharing words get similar vectors, so search ranking in tests
+behaves like real semantic search for overlapping vocabulary, offline and deterministic.
+
 Tests queue up the responses they want (or errors to raise) and then inspect `calls`
 to verify what our code sent to the "model" (e.g. that emails were redacted).
 """
 
+import hashlib
+import math
+import re
+
+from app.models.document_chunk import EMBEDDING_DIMENSIONS
 from app.services.ai.provider import AIResult, ChatTurn, TokenUsage
 from app.services.ai.schemas import (
     AnswerFeedbackAI,
@@ -62,13 +71,36 @@ def sample_feedback() -> AnswerFeedbackAI:
     return AnswerFeedbackAI(score=7, verdict="Solid answer.", strengths=["Clear"], improvements=["Add an example"], improved_answer="Better answer")
 
 
+STOP_WORDS = {"a", "an", "and", "the", "of", "to", "in", "with", "for", "on", "at", "is", "are", "we", "you", "our", "section", "job", "resume", "title", "company"}
+
+
+def fake_vector(text: str) -> list[float]:
+    vector = [0.0] * EMBEDDING_DIMENSIONS
+    for word in re.findall(r"[a-z0-9+#]+", text.lower()):
+        if word not in STOP_WORDS:
+            vector[int(hashlib.md5(word.encode()).hexdigest(), 16) % EMBEDDING_DIMENSIONS] += 1.0
+    length = math.sqrt(sum(x * x for x in vector))
+    if length == 0:
+        vector[0], length = 1.0, 1.0
+    return [x / length for x in vector]
+
+
 class FakeAIProvider:
     model_name = "fake-model"
+    embedding_model = "fake-embedding"
 
     def __init__(self):
         self.json_responses: list = []
         self.text_responses: list = []
         self.calls: list[dict] = []
+        self.embed_calls: list[tuple[str, list[str]]] = []
+        self.embed_error: Exception | None = None
+
+    def embed(self, texts, *, task_type):
+        self.embed_calls.append((task_type, list(texts)))
+        if self.embed_error:
+            raise self.embed_error
+        return [fake_vector(text) for text in texts]
 
     def generate_json(self, *, system, prompt, schema, temperature=0.2):
         self.calls.append({"system": system, "prompt": prompt, "schema": schema})

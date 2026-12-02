@@ -21,6 +21,7 @@ erDiagram
     job_applications |o--o{ ai_analyses : "optional (SET NULL)"
     resumes |o--o{ ai_analyses : "optional (SET NULL)"
     chat_sessions ||--o{ chat_messages : "has (CASCADE)"
+    users ||--o{ document_chunks : owns
 
     users { uuid id PK
         string email UK
@@ -96,6 +97,20 @@ Every table also has `created_at` and `updated_at` (`timestamptz`).
 | job_application → reminders | optional | **SET NULL** | A reminder ("email recruiter") can outlive the application |
 | resume / application → ai_analyses | optional | **SET NULL** | Keep past analyses even if the resume is deleted |
 | chat_session → chat_messages | one-to-many | **CASCADE** | Deleting a conversation deletes its messages |
+
+## Vector search (Phase 13)
+
+`document_chunks`: one row per chunk of a resume or job description.
+
+| Column | Purpose |
+|---|---|
+| `user_id` | Owner (CASCADE on user delete); every search filters by it |
+| `source_type`, `source_id` | `resume` or `application` + its id (polymorphic, so no FK; services delete chunks in the same transaction as the source) |
+| `source_title`, `section`, `content` | Shown in results and citations (PII already redacted) |
+| `embedding vector(768)` | Normalized Gemini embedding; **HNSW** index with `vector_cosine_ops` (m=16, ef_construction=64) |
+| `content_hash`, `source_hash`, `embedding_model` | Skip unchanged chunks; detect stale sources; re-embed when the model changes |
+
+Requires the `vector` extension (`CREATE EXTENSION vector`, done by the migration).
 
 ## Constraints & indexes
 

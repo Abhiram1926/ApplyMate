@@ -24,6 +24,7 @@ const ResumesPage = lazy(() => import('./pages/ResumesPage'))
 const AIAnalyzerPage = lazy(() => import('./pages/AIAnalyzerPage'))
 const InterviewPrepPage = lazy(() => import('./pages/InterviewPrepPage'))
 const CareerAssistantPage = lazy(() => import('./pages/CareerAssistantPage'))
+const SmartSearchPage = lazy(() => import('./pages/SmartSearchPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'))
 // Dev-only page: in production builds DEV is false, so the bundler removes this import entirely.
@@ -65,6 +66,7 @@ export default function App() {
                 <Route path="ai/analyzer" element={<AIAnalyzerPage />} />
                 <Route path="ai/interview-prep" element={<InterviewPrepPage />} />
                 <Route path="ai/assistant" element={<CareerAssistantPage />} />
+                <Route path="ai/search" element={<SmartSearchPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="status" element={<SystemStatusPage />} />
                 {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}

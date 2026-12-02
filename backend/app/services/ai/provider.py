@@ -10,6 +10,7 @@ The API key is read from the server environment. It never reaches the browser.
 """
 
 import logging
+import math
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Generic, Protocol, TypeVar
@@ -57,14 +58,31 @@ class AIProvider(Protocol):
 
     def generate_text(self, *, system: str, turns: list[ChatTurn], temperature: float = 0.5) -> AIResult[str]: ...
 
+    embedding_model: str
+
+    def embed(self, texts: list[str], *, task_type: str) -> list[list[float]]: ...
+
+
+EMBED_BATCH_SIZE = 50
+
+
+def normalize(vector: list[float]) -> list[float]:
+    """Scale to length 1. Gemini embeddings cut to fewer dimensions are NOT unit length;
+    normalising makes cosine distance and dot product agree and scores comparable."""
+    length = math.sqrt(sum(x * x for x in vector))
+    if length == 0:
+        raise AIInvalidResponseError()
+    return [x / length for x in vector]
+
 
 class GeminiProvider:
-    def __init__(self, api_key: str, model_name: str, timeout_seconds: int):
+    def __init__(self, api_key: str, model_name: str, timeout_seconds: int, embedding_model: str = "gemini-embedding-001"):
         from google import genai
         from google.genai import types
 
         self._types = types
         self.model_name = model_name
+        self.embedding_model = embedding_model
         self._client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(timeout=timeout_seconds * 1000),  # milliseconds
@@ -99,13 +117,37 @@ class GeminiProvider:
             raise AIInvalidResponseError()
         return AIResult(data=text, model=self.model_name, usage=self._usage(response))
 
+    def embed(self, texts: list[str], *, task_type: str) -> list[list[float]]:
+        """One normalised 768-number vector per text.
+
+        task_type tells the model how the text will be used:
+          RETRIEVAL_DOCUMENT for stored chunks, RETRIEVAL_QUERY for a search question.
+        Asymmetric task types measurably improve retrieval quality.
+        """
+        from app.models.document_chunk import EMBEDDING_DIMENSIONS
+
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), EMBED_BATCH_SIZE):
+            batch = texts[start : start + EMBED_BATCH_SIZE]
+            config = self._types.EmbedContentConfig(task_type=task_type, output_dimensionality=EMBEDDING_DIMENSIONS)
+            response = self._guard(lambda: self._client.models.embed_content(model=self.embedding_model, contents=batch, config=config))
+            embeddings = response.embeddings or []
+            if len(embeddings) != len(batch):
+                raise AIInvalidResponseError()
+            vectors.extend(normalize(list(item.values)) for item in embeddings)
+        return vectors
+
     # ---------- internals ----------
 
     def _call(self, *, contents, config):
+        return self._guard(lambda: self._client.models.generate_content(model=self.model_name, contents=contents, config=config))
+
+    def _guard(self, request):
+        """Run one SDK request and translate every failure into our friendly AI errors."""
         from google.genai import errors as genai_errors
 
         try:
-            return self._client.models.generate_content(model=self.model_name, contents=contents, config=config)
+            return request()
         except genai_errors.APIError as exc:
             raise translate_api_error(exc) from exc
         except Exception as exc:  # network problems, timeouts
@@ -144,8 +186,8 @@ def translate_api_error(exc) -> Exception:
 
 
 @lru_cache
-def _cached_provider(api_key: str, model: str, timeout: int) -> GeminiProvider:
-    return GeminiProvider(api_key, model, timeout)
+def _cached_provider(api_key: str, model: str, timeout: int, embedding_model: str) -> GeminiProvider:
+    return GeminiProvider(api_key, model, timeout, embedding_model)
 
 
 def get_ai_provider() -> AIProvider:
@@ -153,4 +195,16 @@ def get_ai_provider() -> AIProvider:
     settings = get_settings()
     if not settings.GEMINI_API_KEY:
         raise AINotConfiguredError()
-    return _cached_provider(settings.GEMINI_API_KEY, settings.GEMINI_MODEL, settings.GEMINI_TIMEOUT_SECONDS)
+    return _cached_provider(settings.GEMINI_API_KEY, settings.GEMINI_MODEL, settings.GEMINI_TIMEOUT_SECONDS, settings.GEMINI_EMBEDDING_MODEL)
+
+
+def get_optional_ai_provider() -> AIProvider | None:
+    """Like get_ai_provider, but None instead of an error when AI isn't configured.
+
+    Used where AI is a bonus, not the point (indexing after a resume upload):
+    the upload must succeed even without an API key.
+    """
+    try:
+        return get_ai_provider()
+    except AINotConfiguredError:
+        return None

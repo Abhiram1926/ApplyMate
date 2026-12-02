@@ -36,11 +36,13 @@ def engine():
     test_engine = create_engine(
         settings.TEST_DATABASE_URL or settings.DATABASE_URL,
         # Every connection looks in the test schema first.
-        connect_args={"options": f"-csearch_path={TEST_SCHEMA}", "connect_timeout": 3},
+        # Look in the test schema first, then public (where the pgvector "vector" type lives).
+        connect_args={"options": f"-csearch_path={TEST_SCHEMA},public", "connect_timeout": 15},
     )
     with test_engine.begin() as connection:
         connection.execute(text(f"DROP SCHEMA IF EXISTS {TEST_SCHEMA} CASCADE"))
         connection.execute(text(f"CREATE SCHEMA {TEST_SCHEMA}"))
+        connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector SCHEMA public"))
         Base.metadata.create_all(connection)
     yield test_engine
     with test_engine.begin() as connection:
@@ -79,16 +81,26 @@ def client(db_session) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def no_real_ai(monkeypatch):
+    """Tests must NEVER call the real Gemini API (cost, network, flakiness), even when
+    a real key sits in backend/.env. Tests that need AI use the `fake_ai` fixture."""
+    monkeypatch.setattr(get_settings(), "GEMINI_API_KEY", None)
+
+
 @pytest.fixture
 def fake_ai():
-    """Replace the real Gemini provider with a fake for this test."""
+    """Replace the real Gemini provider with a fake for this test (also used for indexing)."""
+    from app.api.deps import _optional_provider
     from app.services.ai.provider import get_ai_provider
     from tests.fake_ai import FakeAIProvider
 
     provider = FakeAIProvider()
     app.dependency_overrides[get_ai_provider] = lambda: provider
+    app.dependency_overrides[_optional_provider] = lambda: provider
     yield provider
     app.dependency_overrides.pop(get_ai_provider, None)
+    app.dependency_overrides.pop(_optional_provider, None)
 
 
 @pytest.fixture(autouse=True)

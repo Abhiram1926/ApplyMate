@@ -11,6 +11,7 @@ import {
   Palette,
   Settings,
   ScanSearch,
+  Sparkles,
 } from 'lucide-react'
 
 /*
@@ -41,6 +42,7 @@ export const NAV_SECTIONS = [
     title: 'AI tools',
     items: [
       { label: 'Resume Analyzer', to: '/ai/analyzer', icon: ScanSearch },
+      { label: 'Smart Search', to: '/ai/search', icon: Sparkles },
       { label: 'Interview Prep', to: '/ai/interview-prep', icon: MessagesSquare },
       { label: 'Career Assistant', to: '/ai/assistant', icon: Bot },
     ],

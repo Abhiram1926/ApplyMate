@@ -88,3 +88,21 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Deployment guide, complete API docs, architecture update, final README
 - [ ] Deploy (your decision; requires your Render/Vercel accounts, nothing was deployed)
 - [ ] Screenshots for the README (take them from the running app)
+
+## Phase 13 – Embeddings & pgvector
+- [x] Neon cloud PostgreSQL (pgvector 0.8.7) as dev database; local Postgres kept as fallback
+- [x] `document_chunks` table, `vector(768)`, HNSW cosine index; migration enables the extension
+- [x] Chunking (sections, size, overlap), contextual headers, PII redaction, normalized Gemini embeddings
+- [x] Best-effort indexing on save, hash-based skip, stale detection, reindex endpoint, deletes in same transaction
+- [x] Semantic search (filtered HNSW iterative scan) + similar applications; Smart Search page
+- [x] 12 backend + 5 frontend tests; live check with real embeddings; CI uses pgvector image
+
+## Phase 14 – RAG pipeline
+- [ ] Retrieval-grounded answers with citations (assistant + job match), retrieval evaluation
+
+## Phase 15 – Tool-calling agent
+- [ ] Tool registry, Gemini function calling, bounded loop, confirmation for write actions, tool log
+
+## Phase 16 – Cloud AI deployment
+- [ ] Deploy with pgvector, secrets, AI monitoring
+

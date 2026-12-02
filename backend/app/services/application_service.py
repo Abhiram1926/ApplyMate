@@ -6,10 +6,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Company, JobApplication, User
-from app.models.enums import ApplicationStatus
+from app.models.enums import ApplicationStatus, DocumentSourceType
 from app.schemas.application import ApplicationInput, ApplicationSort, SortDirection
 from app.schemas.common import PaginationParams
 from app.services import company_service
+from app.services.ai import indexing_service
 from app.services.ownership import get_owned
 
 SORT_COLUMNS = {
@@ -101,5 +102,6 @@ def update_status(db: Session, user: User, application_id: uuid.UUID, status: Ap
 
 def delete_application(db: Session, user: User, application_id: uuid.UUID) -> None:
     application = get_application(db, user, application_id)
+    indexing_service.delete_source(db, user, DocumentSourceType.APPLICATION, application.id)
     db.delete(application)
     db.commit()
