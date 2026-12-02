@@ -1,48 +1,52 @@
-# Render Blueprint for the ApplyMate BACKEND + PostgreSQL.
-# The frontend is deployed separately on Vercel (see docs/deployment.md).
+# Render Blueprint for the ApplyMate BACKEND (FastAPI).
+#   Database: Neon PostgreSQL + pgvector (created outside Render, see docs/deployment.md)
+#   Frontend: Vercel (static React build)
 #
 # Nothing is created until YOU open this Blueprint in the Render dashboard and approve it.
-# Plans below are "free": free web services sleep when idle, and Render's free
-# PostgreSQL expires after a limited period. Check Render's current pricing before relying on it.
+# plan: free -> no cost, but the service sleeps after ~15 min without traffic
+# (the first request after that takes ~30-60 s). Check Render's current pricing first.
 # Schema: https://render.com/schema/render.yaml.json
-
-databases:
-  - name: applymate-db
-    plan: free
-    region: oregon            # immutable after creation: pick the region closest to your users
-    databaseName: applymate
-    user: applymate
-    postgresMajorVersion: "17"
 
 services:
   - type: web
     name: applymate-api
     runtime: python
     plan: free
-    region: oregon
+    region: singapore           # next to the Neon database (ap-southeast-1): fewer ms per query. Immutable.
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     # Migrations run before the server starts (pre-deploy commands need a paid plan).
+    # Safe to run on every start: Alembic only applies migrations that are missing.
     # --proxy-headers: rate limits see the real client IP instead of Render's proxy.
-    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*" --no-access-log
     healthCheckPath: /api/v1/health
-    autoDeployTrigger: commit
+    autoDeployTrigger: commit   # every push to the connected branch redeploys
+    buildFilter:
+      paths: ["backend/**"]     # frontend-only commits don't redeploy the API
     envVars:
       - key: PYTHON_VERSION
-        value: 3.12.8
+        value: 3.13.6
       - key: ENVIRONMENT
-        value: production
+        value: production       # turns on HSTS and refuses unsafe settings (dev JWT secret, localhost CORS)
+      # ---- secrets: entered in the Render dashboard, never committed ----
       - key: DATABASE_URL
-        fromDatabase:
-          name: applymate-db
-          property: connectionString
+        sync: false             # Neon *production* branch connection string (pooled), see docs/deployment.md
+      - key: GEMINI_API_KEY
+        sync: false             # a NEW key, not the development one
+      - key: CORS_ORIGINS
+        sync: false             # your Vercel URL, e.g. https://applymate.vercel.app (no trailing slash)
       - key: JWT_SECRET_KEY
         generateValue: true     # random secret generated once by Render
-      - key: CORS_ORIGINS
-        sync: false             # set in the dashboard to your Vercel URL, e.g. https://applymate.vercel.app
-      - key: GEMINI_API_KEY
-        sync: false             # set in the dashboard; leave empty to run without AI features
+      # ---- configuration ----
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: AI_DAILY_TOKEN_LIMIT_PER_USER
+        value: "200000"         # cost guard per user per day; 0 = unlimited
+      - key: AI_RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: LOG_FORMAT
+        value: json             # one JSON object per line, searchable in Render's log explorer
       - key: ENABLE_API_DOCS
-        value: "true"           # set to "false" to hide /docs publicly
+        value: "false"          # hide /docs publicly; set "true" temporarily if you need it

@@ -7,21 +7,19 @@ endpoints in api/v1/endpoints/.
 Run locally:  uvicorn app.main:app --reload
 """
 
-import logging
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
-from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+from app.core.logging import configure_logging
+from app.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware, SecurityHeadersMiddleware
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.LOG_LEVEL, settings.LOG_FORMAT)
 
     app = FastAPI(
         title=settings.APP_NAME,
@@ -33,7 +31,8 @@ def create_app() -> FastAPI:
     )
 
     # Middleware: the LAST one added is the OUTERMOST layer.
-    # Resulting order for a request: SecurityHeaders -> CORS -> BodySizeLimit -> endpoint.
+    # Resulting order for a request: RequestContext -> SecurityHeaders -> CORS -> BodySizeLimit -> endpoint.
+    # RequestContext is outermost so its id and timing cover everything, even rejected requests.
     # CORS sits outside BodySizeLimit so even a 413 response carries CORS headers
     # (otherwise the browser would hide the real error from our frontend).
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.MAX_REQUEST_BODY_BYTES)
@@ -43,9 +42,10 @@ def create_app() -> FastAPI:
         allow_credentials=False,  # we send the JWT in the Authorization header, not cookies
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
-        expose_headers=["Content-Disposition", "Retry-After"],
+        expose_headers=["Content-Disposition", "Retry-After", "X-Request-ID"],
     )
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
+    app.add_middleware(RequestContextMiddleware)
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)

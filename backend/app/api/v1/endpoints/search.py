@@ -5,13 +5,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import AIRateLimit, CurrentUser, DbSession, OptionalAIProvider
+from app.api.deps import AIRateLimit, AIUsageTracking, CurrentUser, DbSession, OptionalAIProvider
 from app.core.config import get_settings
 from app.schemas.search import IndexStatus, ReindexResult, SearchRequest, SearchResponse, SimilarApplication
 from app.services.ai import indexing_service, search_service
 from app.services.ai.provider import AIProvider, get_ai_provider
 
-router = APIRouter(prefix="/search", tags=["Semantic search"])
+router = APIRouter(prefix="/search", tags=["Semantic search"], dependencies=[AIUsageTracking])  # monitoring: records any AI calls
 
 Provider = Annotated[AIProvider, Depends(get_ai_provider)]
 

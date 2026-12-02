@@ -87,6 +87,15 @@ chat (use_tools) ──▶ agent_service.run_agent ──loop (≤6 steps)──
 
 The model **chooses**; our code **decides and executes**. Write tools reuse the same services as the normal API, so ownership rules can't drift.
 
+### Monitoring (Phase 16)
+
+```
+request ─▶ RequestContextMiddleware (request id, timing, 1 log line)
+             └─▶ route with track_ai_usage ─▶ endpoint ─▶ provider._guard ─▶ Gemini
+                       │ collects (ContextVar)        └── monitoring.record(op, model, ms, tokens, ok/error) + log line
+                       └── on exit (success or error) ─▶ ai_usage_events ─▶ GET /ai/usage, daily budget check
+```
+
 ## 7. Request lifecycle (protected endpoint)
 
 1. **SecurityHeaders → CORS → BodySizeLimit** middleware.

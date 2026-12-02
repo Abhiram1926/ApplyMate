@@ -114,5 +114,13 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] 19 backend + 6 frontend tests; live check with real Gemini (multi-step search → proposal → confirm, asks for missing info, refuses unsupported actions)
 
 ## Phase 16 – Cloud AI deployment
-- [ ] Deploy with pgvector, secrets, AI monitoring
+- [x] AI monitoring: every Gemini call recorded (`ai_usage_events`: operation, model, latency, tokens, errors), also failed ones
+- [x] `GET /ai/usage` + "Your AI usage" card (totals, p95 latency, error rate, per feature, recent errors, budget meter)
+- [x] Daily AI token budget per user (`429 ai_budget_exceeded`)
+- [x] Request ids (`X-Request-ID`), one log line per request, JSON logs in production
+- [x] Health check reports pgvector and AI configuration; System status shows them
+- [x] `render.yaml` for Render (free, Singapore) + Neon; secrets via `sync: false`; CI on Python 3.13
+- [x] `scripts/smoke_test.py` (12 read-only checks) verified against a local production-mode server
+- [x] 13 backend + 4 frontend tests; deployment guide rewritten (secrets, Neon branch, monitoring, rollback)
+- [ ] Actual deployment (needs your Render / Vercel / Neon accounts and approval)
 

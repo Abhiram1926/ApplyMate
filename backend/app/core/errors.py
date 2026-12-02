@@ -63,6 +63,11 @@ class RateLimitError(AppError):
     code = "rate_limited"
 
 
+class AIBudgetExceededError(AppError):
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    code = "ai_budget_exceeded"
+
+
 class ServiceUnavailableError(AppError):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     code = "service_unavailable"

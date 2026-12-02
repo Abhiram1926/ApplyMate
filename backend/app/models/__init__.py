@@ -5,6 +5,7 @@ Alembic and the tests import `app.models` so that ALL tables are known.
 
 from app.models.agent_action import AgentAction
 from app.models.ai_analysis import AIAnalysis
+from app.models.ai_usage import AIUsageEvent
 from app.models.chat import ChatMessage, ChatSession
 from app.models.company import Company
 from app.models.document_chunk import DocumentChunk
@@ -16,6 +17,7 @@ from app.models.user import User
 
 __all__ = [
     "AIAnalysis",
+    "AIUsageEvent",
     "AgentAction",
     "ChatMessage",
     "ChatSession",
