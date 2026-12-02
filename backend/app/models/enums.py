@@ -55,6 +55,19 @@ class ChatRole(StrEnum):
     ASSISTANT = "assistant"
 
 
+class AgentToolKind(StrEnum):
+    READ = "read"  # looks things up; runs immediately
+    WRITE = "write"  # changes data; runs only after the user confirms
+
+
+class AgentActionStatus(StrEnum):
+    COMPLETED = "completed"  # ran successfully
+    FAILED = "failed"  # ran (or was rejected) with an error
+    PENDING = "pending"  # a proposed change waiting for the user's confirmation
+    CANCELLED = "cancelled"  # the user said no
+    EXPIRED = "expired"  # not confirmed in time
+
+
 def enum_column(enum_class: type[StrEnum], name: str) -> SAEnum:
     """VARCHAR column + CHECK constraint, storing the enum's *values* ("applied"), not names ("APPLIED")."""
     return SAEnum(

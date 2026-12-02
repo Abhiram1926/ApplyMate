@@ -42,3 +42,7 @@ class ChatMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     citations: Mapped[list | None] = mapped_column(JSONB)
 
     session: Mapped[ChatSession] = relationship(back_populates="messages")
+    # Phase 15: the tools the agent used while writing this answer (selectin: loaded in one extra query).
+    actions: Mapped[list["AgentAction"]] = relationship(  # noqa: F821
+        back_populates="message", order_by="AgentAction.created_at", lazy="selectin", passive_deletes=True
+    )

@@ -22,6 +22,8 @@ erDiagram
     resumes |o--o{ ai_analyses : "optional (SET NULL)"
     chat_sessions ||--o{ chat_messages : "has (CASCADE)"
     users ||--o{ document_chunks : owns
+    chat_sessions ||--o{ agent_actions : "tool calls (CASCADE)"
+    chat_messages |o--o{ agent_actions : "made while writing (CASCADE)"
 
     users { uuid id PK
         string email UK
@@ -82,7 +84,18 @@ erDiagram
     chat_messages { uuid id PK
         uuid session_id FK
         string role "user|assistant"
-        text content }
+        text content
+        jsonb citations }
+    agent_actions { uuid id PK
+        uuid user_id FK
+        uuid session_id FK
+        uuid message_id FK
+        string tool_name
+        string kind "read|write"
+        string status "completed|failed|pending|cancelled|expired"
+        jsonb arguments
+        string summary
+        jsonb result }
 ```
 
 Every table also has `created_at` and `updated_at` (`timestamptz`).
@@ -97,6 +110,7 @@ Every table also has `created_at` and `updated_at` (`timestamptz`).
 | job_application → reminders | optional | **SET NULL** | A reminder ("email recruiter") can outlive the application |
 | resume / application → ai_analyses | optional | **SET NULL** | Keep past analyses even if the resume is deleted |
 | chat_session → chat_messages | one-to-many | **CASCADE** | Deleting a conversation deletes its messages |
+| chat_session / chat_message → agent_actions | one-to-many | **CASCADE** | The tool-call log of a conversation goes with it. Pending proposals are stored here until confirmed |
 
 ## Vector search (Phase 13)
 

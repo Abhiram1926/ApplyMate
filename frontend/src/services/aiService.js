@@ -71,13 +71,46 @@ export async function evaluateAnswer({ question, answer, role, experienceLevel, 
 
 // ---------- career assistant chat ----------
 
-export async function sendChatMessage({ sessionId, message, includeContext = true, useDocuments = true }) {
+// The browser's IANA timezone ("Asia/Kolkata"), so the agent writes dates in the user's local time.
+export function browserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null
+  } catch {
+    return null
+  }
+}
+
+export async function sendChatMessage({ sessionId, message, includeContext = true, useDocuments = true, useTools = false }) {
   const { data } = await apiClient.post(
     '/ai/chat',
-    { session_id: sessionId || null, message, include_job_search_context: includeContext, use_documents: useDocuments },
+    {
+      session_id: sessionId || null,
+      message,
+      include_job_search_context: includeContext,
+      use_documents: useDocuments,
+      use_tools: useTools,
+      timezone: useTools ? browserTimezone() : null,
+    },
     { timeout: AI_TIMEOUT },
   )
-  return data // { session, user_message, assistant_message (with citations) }
+  return data // { session, user_message, assistant_message (with citations and actions) }
+}
+
+// ---------- agent: proposed changes and the tool-call log ----------
+
+export async function confirmAgentAction(id) {
+  const { data } = await apiClient.post(`/ai/agent/actions/${id}/confirm`)
+  return data // the updated action: status "completed" or "failed"
+}
+
+export async function cancelAgentAction(id) {
+  const { data } = await apiClient.post(`/ai/agent/actions/${id}/cancel`)
+  return data
+}
+
+export async function listAgentActions({ sessionId, limit = 50 } = {}) {
+  const { data } = await apiClient.get('/ai/agent/actions', { params: { session_id: sessionId || undefined, limit } })
+  return data
 }
 
 // RAG: answer a question from the user's own documents, with citations.

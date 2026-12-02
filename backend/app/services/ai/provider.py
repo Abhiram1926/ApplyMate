@@ -11,9 +11,9 @@ The API key is read from the server environment. It never reaches the browser.
 
 import logging
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Generic, Protocol, TypeVar
+from typing import Any, Generic, Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -51,6 +51,57 @@ class ChatTurn:
     text: str
 
 
+# ---------- function calling (Phase 15) ----------
+
+
+@dataclass
+class ToolSpec:
+    """A tool the model may call: name, what it does, and a JSON Schema for its arguments."""
+
+    name: str
+    description: str
+    parameters: dict
+
+
+@dataclass
+class ToolCall:
+    name: str
+    args: dict
+    id: str | None = None
+
+
+@dataclass
+class ToolResult:
+    name: str
+    response: dict
+    id: str | None = None
+
+
+@dataclass
+class AgentTurn:
+    """One entry of an agent conversation, provider-neutral.
+
+    user text | model text | model tool calls | tool results (sent back with role "user").
+    `raw` keeps the provider's own object for model turns: Gemini 3 attaches "thought
+    signatures" to function calls and REQUIRES them to be sent back unchanged.
+    """
+
+    role: str  # "user" or "model"
+    text: str | None = None
+    calls: list[ToolCall] = field(default_factory=list)
+    results: list[ToolResult] = field(default_factory=list)
+    raw: Any = None
+
+
+@dataclass
+class ModelStep:
+    """What the model did in one step: answered (text) and/or asked to call tools."""
+
+    text: str | None
+    calls: list[ToolCall]
+    raw: Any = None
+
+
 class AIProvider(Protocol):
     model_name: str
 
@@ -61,6 +112,8 @@ class AIProvider(Protocol):
     embedding_model: str
 
     def embed(self, texts: list[str], *, task_type: str) -> list[list[float]]: ...
+
+    def generate_with_tools(self, *, system: str, turns: list[AgentTurn], tools: list[ToolSpec], allow_calls: bool = True, temperature: float = 0.2) -> AIResult[ModelStep]: ...
 
 
 EMBED_BATCH_SIZE = 50
@@ -136,6 +189,51 @@ class GeminiProvider:
                 raise AIInvalidResponseError()
             vectors.extend(normalize(list(item.values)) for item in embeddings)
         return vectors
+
+    def generate_with_tools(self, *, system: str, turns: list[AgentTurn], tools: list[ToolSpec], allow_calls: bool = True, temperature: float = 0.2) -> AIResult[ModelStep]:
+        """One step of function calling. WE run the tools (automatic calling is off), so every
+        call passes through our validation, ownership checks and confirmation rules.
+        allow_calls=False forces a plain text answer (the final step of the loop). The tools stay
+        declared because the history already contains calls to them."""
+        types = self._types
+        config = types.GenerateContentConfig(system_instruction=system, temperature=temperature, max_output_tokens=1500)
+        if tools:
+            config.tools = [
+                types.Tool(
+                    function_declarations=[
+                        types.FunctionDeclaration(name=t.name, description=t.description, parameters_json_schema=t.parameters) for t in tools
+                    ]
+                )
+            ]
+            mode = types.FunctionCallingConfigMode.AUTO if allow_calls else types.FunctionCallingConfigMode.NONE
+            config.tool_config = types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode=mode))
+            config.automatic_function_calling = types.AutomaticFunctionCallingConfig(disable=True)
+
+        response = self._call(contents=[self._content(turn) for turn in turns], config=config)
+        candidate = (response.candidates or [None])[0]
+        content = getattr(candidate, "content", None)
+        calls = [
+            ToolCall(name=call.name, args=dict(call.args or {}), id=getattr(call, "id", None))
+            for call in (response.function_calls or [])
+        ]
+        texts = [part.text for part in (getattr(content, "parts", None) or []) if getattr(part, "text", None) and not getattr(part, "thought", False)]
+        text = "".join(texts).strip() or None
+        if not calls and not text:
+            raise AIInvalidResponseError()
+        return AIResult(data=ModelStep(text=text, calls=calls, raw=content), model=self.model_name, usage=self._usage(response))
+
+    def _content(self, turn: AgentTurn):
+        types = self._types
+        if turn.raw is not None:
+            return turn.raw  # the model's own turn, thought signatures included
+        if turn.results:
+            return types.Content(
+                role="user",
+                parts=[types.Part(function_response=types.FunctionResponse(id=r.id, name=r.name, response=r.response)) for r in turn.results],
+            )
+        if turn.calls:
+            return types.Content(role="model", parts=[types.Part(function_call=types.FunctionCall(id=c.id, name=c.name, args=c.args)) for c in turn.calls])
+        return types.Content(role=turn.role, parts=[types.Part(text=turn.text or "")])
 
     # ---------- internals ----------
 

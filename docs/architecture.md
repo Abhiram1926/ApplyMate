@@ -73,6 +73,20 @@ endpoint (ai.py) ──▶ analysis / interview / chat service ──▶ AIProvi
 - **Scores are computed by our code** from the AI's classifications, so they're explainable and consistent.
 - **Cost control:** input caching by hash, validation before any call, input caps, a per-user rate limit, and token tracking.
 
+### Agent (Phase 15)
+
+```
+chat (use_tools) ──▶ agent_service.run_agent ──loop (≤6 steps)──▶ provider.generate_with_tools ──▶ Gemini
+                          │   model asks for a tool
+                          ▼
+                     agent_tools.TOOLS (allow-list, Pydantic args, user from JWT)
+                          ├─ READ  → run now (application / dashboard / RAG services) → result back to the model
+                          └─ WRITE → describe + validate only → agent_actions (pending)
+                                         user clicks Confirm ──▶ confirm_action: lock, re-validate, run service
+```
+
+The model **chooses**; our code **decides and executes**. Write tools reuse the same services as the normal API, so ownership rules can't drift.
+
 ## 7. Request lifecycle (protected endpoint)
 
 1. **SecurityHeaders → CORS → BodySizeLimit** middleware.

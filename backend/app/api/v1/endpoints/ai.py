@@ -15,6 +15,7 @@ from app.api.deps import AIRateLimit, CurrentUser, DbSession
 from app.core.config import get_settings
 from app.models.enums import AnalysisType
 from app.schemas.ai import (
+    AgentActionRead,
     AIStatus,
     AnalysisRead,
     AnalysisRequest,
@@ -31,7 +32,7 @@ from app.schemas.ai import (
     InterviewQuestionsRequest,
 )
 from app.schemas.common import Page, Pagination
-from app.services.ai import analysis_service, chat_service, interview_service, rag_service
+from app.services.ai import agent_service, analysis_service, chat_service, interview_service, rag_service
 from app.services.ai.provider import AIProvider, get_ai_provider
 
 router = APIRouter(prefix="/ai", tags=["AI"])
@@ -114,6 +115,31 @@ def rename_chat_session(session_id: uuid.UUID, data: ChatSessionRename, user: Cu
 @router.delete("/chat/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_chat_session(session_id: uuid.UUID, user: CurrentUser, db: DbSession):
     chat_service.delete_session(db, user, session_id)
+
+
+# ---------- agent: tool-call log and confirmations ----------
+
+
+@router.get("/agent/actions", response_model=list[AgentActionRead])
+def list_agent_actions(
+    user: CurrentUser,
+    db: DbSession,
+    session_id: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+):
+    """Everything the agent did or proposed for this user, newest first."""
+    return agent_service.list_actions(db, user, session_id=session_id, limit=limit)
+
+
+@router.post("/agent/actions/{action_id}/confirm", response_model=AgentActionRead)
+def confirm_agent_action(action_id: uuid.UUID, user: CurrentUser, db: DbSession):
+    """Run a change the agent proposed. Only the owner can confirm, only once, only while it is fresh."""
+    return agent_service.confirm_action(db, user, action_id)
+
+
+@router.post("/agent/actions/{action_id}/cancel", response_model=AgentActionRead)
+def cancel_agent_action(action_id: uuid.UUID, user: CurrentUser, db: DbSession):
+    return agent_service.cancel_action(db, user, action_id)
 
 
 # ---------- history ----------

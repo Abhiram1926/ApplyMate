@@ -20,6 +20,7 @@ Status of each requirement, how it is implemented, and how it is verified.
 | Security headers | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cross-Origin-Resource-Policy`; HSTS in production | `test_security_headers_on_real_app` |
 | Secrets | Only in environment variables; `.env` git-ignored; production refuses the dev JWT secret | `test_production_refuses_insecure_settings` |
 | AI privacy | API key server-side only; emails/phones/links redacted and text capped before sending; opt-in, minimal job context in chat; prompt-injection guard tags | `test_personal_info_is_redacted`, `test_chat_includes_only_own_job_context` |
+| AI agent (Phase 15) | Tools are an allow-list; the user comes from the JWT, never from model arguments; every argument validated with Pydantic; ownership via `get_owned`; **changes are only proposed** and run after the user confirms (once, row-locked, within 24 h, re-validated at confirm time); max 6 model steps and 10 tool calls per message; tool results are size-capped and marked as data; every call logged in `agent_actions` | `test_agent.py` (cross-user ids, double confirm, expiry, bad arguments, unknown tools, bounded loop, rollback on failure) |
 | XSS (frontend) | React escaping; no `dangerouslySetInnerHTML`; AI text rendered as React elements; external links `rel="noopener noreferrer"` | `FormattedText` test with `<script>` |
 | Account deletion | `DELETE /auth/me` removes the user; `ON DELETE CASCADE` removes all owned data | `test_delete_account_invalidates_access`, `test_deleting_user_cascades_to_owned_rows` |
 | Dependencies | `npm audit`: **0 vulnerabilities** (Dec 2026). Python: `pip-audit` **could not run** on the dev machine (TLS certificate verification to PyPI failed, likely local HTTPS interception). Run it in CI or on another network | manual |
@@ -37,4 +38,5 @@ The access token is kept in `sessionStorage` and sent in the `Authorization` hea
 - The in-memory rate limiter is per process; with multiple instances, use Redis.
 - Behind a proxy (Render), start uvicorn with `--proxy-headers --forwarded-allow-ips="*"` so rate limits use the real client IP (configured in `render.yaml`).
 - No email verification or password-reset flow yet (they need an email provider).
+- Agent: prompt injection inside a job description could make the model *propose* an unwanted change; the confirmation step is the defence, so never add auto-confirm for write tools.
 - Before production AI use, review Google's data-retention terms for the chosen API tier.

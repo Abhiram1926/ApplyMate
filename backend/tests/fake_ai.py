@@ -13,7 +13,7 @@ import math
 import re
 
 from app.models.document_chunk import EMBEDDING_DIMENSIONS
-from app.services.ai.provider import AIResult, ChatTurn, TokenUsage
+from app.services.ai.provider import AIResult, ChatTurn, ModelStep, TokenUsage, ToolCall
 from app.services.ai.schemas import (
     AnswerFeedbackAI,
     InterviewQuestion,
@@ -95,6 +95,10 @@ class FakeAIProvider:
         self.calls: list[dict] = []
         self.embed_calls: list[tuple[str, list[str]]] = []
         self.embed_error: Exception | None = None
+        # Agent: each item is one model step: a ModelStep, an Exception, or a shortcut
+        # (a string = final answer; a list of (tool_name, args) = tool calls).
+        self.agent_steps: list = []
+        self.agent_calls: list[dict] = []
 
     def embed(self, texts, *, task_type):
         self.embed_calls.append((task_type, list(texts)))
@@ -115,3 +119,19 @@ class FakeAIProvider:
         if isinstance(item, Exception):
             raise item
         return AIResult(data=item, model=self.model_name, usage=TokenUsage(40, 20, 60))
+
+    def generate_with_tools(self, *, system, turns, tools, allow_calls=True, temperature=0.2):
+        self.agent_calls.append({"system": system, "turns": list(turns), "tools": [t.name for t in tools], "allow_calls": allow_calls})
+        item = self.agent_steps.pop(0) if self.agent_steps else "Fake agent reply."
+        if isinstance(item, Exception):
+            raise item
+        if isinstance(item, str):
+            item = ModelStep(text=item, calls=[])
+        elif isinstance(item, list):
+            item = ModelStep(text=None, calls=[ToolCall(name=name, args=args, id=f"call-{n}") for n, (name, args) in enumerate(item)])
+        return AIResult(data=item, model=self.model_name, usage=TokenUsage(30, 10, 40))
+
+
+def call(name: str, **args) -> tuple[str, dict]:
+    """Shortcut for tests: fake_ai.agent_steps.append([call("search_applications", query="react")])"""
+    return name, args

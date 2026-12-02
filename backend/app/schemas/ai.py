@@ -80,6 +80,8 @@ class ChatRequest(CleanInput):
     message: str = Field(min_length=1, max_length=4000)
     include_job_search_context: bool = True
     use_documents: bool = True  # RAG over the user's resumes and job descriptions
+    use_tools: bool = False  # Phase 15: agent mode (look things up, propose changes)
+    timezone: str | None = Field(default=None, max_length=64)  # IANA name, e.g. "Asia/Kolkata", for dates the agent writes
 
 
 class ChatSessionRename(CleanInput):
@@ -96,12 +98,31 @@ class Citation(BaseModel):
     score: float
 
 
+class AgentActionRead(ORMModel):
+    """One tool call by the agent, for the chat UI and the activity log."""
+
+    id: uuid.UUID
+    session_id: uuid.UUID
+    message_id: uuid.UUID | None
+    tool_name: str
+    kind: str  # "read" | "write"
+    status: str  # completed | failed | pending | cancelled | expired
+    summary: str
+    arguments: dict[str, Any]
+    result: dict[str, Any] | None
+    error: str | None
+    duration_ms: int | None
+    created_at: datetime
+    executed_at: datetime | None
+
+
 class ChatMessageRead(ORMModel):
     id: uuid.UUID
     role: str
     content: str
     created_at: datetime
     citations: list[Citation] | None = None
+    actions: list[AgentActionRead] = []
 
 
 class AskRequest(CleanInput):

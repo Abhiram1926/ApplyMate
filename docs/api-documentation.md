@@ -116,7 +116,10 @@ Statuses: `wishlist`, `applied`, `assessment`, `interview`, `offer`, `rejected`,
 | GET | `/ai/analyses` | History. `type` (repeatable), `application_id`, pagination |
 | GET / DELETE | `/ai/analyses/{id}` | |
 | POST | `/ai/ask` | RAG: `{question, source_types?}` → `{answer, grounded, citations[], sources[], total_tokens}`. Answers only from your documents; `[S#]` markers match `citations` |
-| POST | `/ai/chat` | `{session_id?, message, include_job_search_context?, use_documents?}` → `{session, user_message, assistant_message}`; with `use_documents` (default true) the reply is grounded in your documents and `assistant_message.citations` lists the cited sources |
+| POST | `/ai/chat` | `{session_id?, message, include_job_search_context?, use_documents?, use_tools?, timezone?}` → `{session, user_message, assistant_message}`; with `use_documents` (default true) the reply is grounded in your documents and `assistant_message.citations` lists the cited sources. With `use_tools: true` (agent mode) the assistant may call tools; `assistant_message.actions` lists every call, and changes come back as `status: "pending"` until confirmed. `timezone` is an IANA name (`Asia/Kolkata`) used for dates the agent writes |
+| GET | `/ai/agent/actions` | Tool-call log, newest first. `session_id?`, `limit` (1–200, default 50) |
+| POST | `/ai/agent/actions/{id}/confirm` | Run a proposed change. Re-validates first; `409` if it's not pending or older than 24 h (then `expired`); returns the action with `completed` or `failed` |
+| POST | `/ai/agent/actions/{id}/cancel` | Reject a proposed change (`409` if not pending) |
 | GET | `/ai/chat/sessions` | |
 | GET / PUT / DELETE | `/ai/chat/sessions/{id}` | PUT body `{title}` |
 
