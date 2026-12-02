@@ -12,6 +12,15 @@ import sys
 
 import httpx
 
+try:
+    # Verify HTTPS with the operating system's certificate store (like browsers and curl do).
+    # Needed on machines where antivirus/corporate proxies re-sign HTTPS. Verification stays ON.
+    import truststore
+
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
