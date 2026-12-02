@@ -11,8 +11,10 @@ to verify what our code sent to the "model" (e.g. that emails were redacted).
 import hashlib
 import math
 import re
+import time
 
 from app.models.document_chunk import EMBEDDING_DIMENSIONS
+from app.services.ai import monitoring
 from app.services.ai.provider import AIResult, ChatTurn, ModelStep, TokenUsage, ToolCall
 from app.services.ai.schemas import (
     AnswerFeedbackAI,
@@ -100,8 +102,17 @@ class FakeAIProvider:
         self.agent_steps: list = []
         self.agent_calls: list[dict] = []
 
+    def _report(self, operation, item=None, usage=None, items=None, model=None):
+        """Report to monitoring exactly like the real provider does (success or failure)."""
+        failed = isinstance(item, Exception)
+        monitoring.record(
+            operation=operation, model=model or self.model_name, started=time.perf_counter(), success=not failed,
+            error_code=type(item).__name__ if failed else None, usage=None if failed else usage, items=items,
+        )
+
     def embed(self, texts, *, task_type):
         self.embed_calls.append((task_type, list(texts)))
+        self._report("embed", self.embed_error, items=len(texts), model=self.embedding_model)
         if self.embed_error:
             raise self.embed_error
         return [fake_vector(text) for text in texts]
@@ -109,6 +120,7 @@ class FakeAIProvider:
     def generate_json(self, *, system, prompt, schema, temperature=0.2):
         self.calls.append({"system": system, "prompt": prompt, "schema": schema})
         item = self.json_responses.pop(0)
+        self._report("generate_json", item, TokenUsage(100, 50, 150))
         if isinstance(item, Exception):
             raise item
         return AIResult(data=item, model=self.model_name, usage=TokenUsage(100, 50, 150))
@@ -116,6 +128,7 @@ class FakeAIProvider:
     def generate_text(self, *, system, turns: list[ChatTurn], temperature=0.5):
         self.calls.append({"system": system, "turns": turns})
         item = self.text_responses.pop(0) if self.text_responses else "Fake assistant reply."
+        self._report("generate_text", item, TokenUsage(40, 20, 60))
         if isinstance(item, Exception):
             raise item
         return AIResult(data=item, model=self.model_name, usage=TokenUsage(40, 20, 60))
@@ -123,6 +136,7 @@ class FakeAIProvider:
     def generate_with_tools(self, *, system, turns, tools, allow_calls=True, temperature=0.2):
         self.agent_calls.append({"system": system, "turns": list(turns), "tools": [t.name for t in tools], "allow_calls": allow_calls})
         item = self.agent_steps.pop(0) if self.agent_steps else "Fake agent reply."
+        self._report("generate_with_tools", item, TokenUsage(30, 10, 40))
         if isinstance(item, Exception):
             raise item
         if isinstance(item, str):

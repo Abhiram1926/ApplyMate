@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     GEMINI_TIMEOUT_SECONDS: int = 60
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     AI_MAX_INPUT_CHARS: int = 24000  # cap on resume/JD text sent to the model (cost + token control)
+    # Cost guard: max AI tokens per user per day (resets at midnight UTC). 0 = no limit.
+    AI_DAILY_TOKEN_LIMIT_PER_USER: int = 300_000
+
+    # --- Logging ---
+    LOG_LEVEL: str = "INFO"
+    LOG_FORMAT: str = "text"  # "text" for humans (development), "json" for log platforms (production)
 
     @field_validator("DATABASE_URL", "TEST_DATABASE_URL")
     @classmethod

@@ -11,12 +11,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.api.deps import AIRateLimit, CurrentUser, DbSession
+from app.api.deps import AIRateLimit, AIUsageTracking, CurrentUser, DbSession
 from app.core.config import get_settings
 from app.models.enums import AnalysisType
 from app.schemas.ai import (
     AgentActionRead,
     AIStatus,
+    AIUsageSummary,
     AnalysisRead,
     AnalysisRequest,
     AnalysisSummary,
@@ -32,10 +33,10 @@ from app.schemas.ai import (
     InterviewQuestionsRequest,
 )
 from app.schemas.common import Page, Pagination
-from app.services.ai import agent_service, analysis_service, chat_service, interview_service, rag_service
+from app.services.ai import agent_service, analysis_service, chat_service, interview_service, monitoring, rag_service
 from app.services.ai.provider import AIProvider, get_ai_provider
 
-router = APIRouter(prefix="/ai", tags=["AI"])
+router = APIRouter(prefix="/ai", tags=["AI"], dependencies=[AIUsageTracking])  # monitoring: records any AI calls
 
 Provider = Annotated[AIProvider, Depends(get_ai_provider)]
 
@@ -115,6 +116,15 @@ def rename_chat_session(session_id: uuid.UUID, data: ChatSessionRename, user: Cu
 @router.delete("/chat/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_chat_session(session_id: uuid.UUID, user: CurrentUser, db: DbSession):
     chat_service.delete_session(db, user, session_id)
+
+
+# ---------- monitoring ----------
+
+
+@router.get("/usage", response_model=AIUsageSummary)
+def ai_usage(user: CurrentUser, db: DbSession, days: Annotated[int, Query(ge=1, le=90)] = 30):
+    """Your AI usage: calls, tokens, latency, errors, and today's budget."""
+    return monitoring.usage_summary(db, user, days, get_settings().AI_DAILY_TOKEN_LIMIT_PER_USER)
 
 
 # ---------- agent: tool-call log and confirmations ----------

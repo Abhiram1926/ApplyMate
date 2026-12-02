@@ -39,3 +39,11 @@ def check_database_connection(db: Session) -> bool:
         return True
     except Exception:
         return False
+
+
+def pgvector_version(db: Session) -> str | None:
+    """The installed pgvector version, or None. Semantic search and RAG need it."""
+    try:
+        return db.scalar(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'"))
+    except Exception:
+        return None

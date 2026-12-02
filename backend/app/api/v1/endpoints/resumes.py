@@ -9,13 +9,13 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, Response, UploadFile, status
 
-from app.api.deps import CurrentUser, DbSession, OptionalAIProvider
+from app.api.deps import AIUsageTracking, CurrentUser, DbSession, OptionalAIProvider
 from app.core.config import get_settings
 from app.schemas.resume import ResumeDetail, ResumeRead, ResumeUpdate
 from app.services import resume_service
 from app.services.ai import indexing_service
 
-router = APIRouter(prefix="/resumes", tags=["Resumes"])
+router = APIRouter(prefix="/resumes", tags=["Resumes"], dependencies=[AIUsageTracking])  # monitoring: records any AI calls
 
 
 @router.get("", response_model=list[ResumeRead])

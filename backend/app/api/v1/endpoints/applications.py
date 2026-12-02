@@ -9,14 +9,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import CurrentUser, DbSession, OptionalAIProvider
+from app.api.deps import AIUsageTracking, CurrentUser, DbSession, OptionalAIProvider
 from app.models.enums import ApplicationStatus
 from app.schemas.application import ApplicationInput, ApplicationRead, ApplicationSort, SortDirection, StatusUpdate
 from app.schemas.common import Page, Pagination
 from app.services import application_service
 from app.services.ai import indexing_service
 
-router = APIRouter(prefix="/applications", tags=["Applications"])
+router = APIRouter(prefix="/applications", tags=["Applications"], dependencies=[AIUsageTracking])  # monitoring: records any AI calls
 
 
 @router.get("", response_model=Page[ApplicationRead])

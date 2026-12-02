@@ -137,3 +137,10 @@ export async function renameChatSession(id, title) {
 export async function deleteChatSession(id) {
   await apiClient.delete(`/ai/chat/sessions/${id}`)
 }
+
+// ---------- monitoring ----------
+
+export async function getAIUsage({ days = 30 } = {}) {
+  const { data } = await apiClient.get('/ai/usage', { params: { days } })
+  return data // { totals, by_endpoint, by_operation, daily, recent_errors, tokens_today, daily_token_limit }
+}

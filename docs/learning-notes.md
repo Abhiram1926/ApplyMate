@@ -1523,3 +1523,114 @@ model: "I've proposed a reminder for Monday 7 December at 9:00. It's waiting for
 1. **Easy:** add a read tool `list_upcoming_interviews(days)` that returns the next interviews within N days. Write the args model, the handler, a summary line and one test.
 2. **Medium:** add an "Agent activity" page that uses `GET /ai/agent/actions` to show every tool call in a table (time, tool, status, summary), filterable by status.
 3. **Stretch:** let the agent remember ids across messages by putting a compact "facts used" note (application ids and titles) into the saved assistant message's metadata, and feed it back next turn.
+
+---
+
+## Phase 16 – Cloud AI deployment & monitoring
+
+### A. What are we building?
+Everything needed to run ApplyMate **in production** and know whether it's healthy:
+- **AI monitoring:** every Gemini call is recorded (feature, model, latency, tokens, success or error), with a usage API and a **"Your AI usage"** card;
+- **a cost guard:** a daily AI token budget per user;
+- **observability:** a request id on every request, one log line per request, JSON logs in production;
+- **a richer health check:** database, pgvector, AI configured;
+- **deployment as code:** `render.yaml` (Render + Neon), Vercel config, a smoke-test script, and a rewritten deployment guide.
+
+### B. Why?
+"It works on my machine" isn't enough. In production you need to answer:
+- *Is it up?*
+- *Why did this request fail?*
+- *How much is AI costing, and is anyone abusing it?*
+
+AI features add new failure modes: provider overload (503), quota exhaustion (429), slow responses and runaway token use. Monitoring is how you see them before your users (or your bill) tell you.
+
+### C. Technologies
+Python `ContextVar`s, FastAPI `yield` dependencies, pure ASGI middleware, Python `logging` with a custom JSON formatter, SQL aggregates (`percentile_cont`, `FILTER`), the Render Blueprint, Neon branches, and `httpx` for the smoke test.
+
+### D. Files
+Backend:
+- `models/ai_usage.py` + migration.
+- `services/ai/monitoring.py`: record, save, summary, budget.
+- `services/ai/provider.py`: `_guard` measures every call.
+- `api/deps.py`: `track_ai_usage`, with the budget check inside `ai_rate_limit`.
+- `core/logging.py`: JSON formatter and request-id filter.
+- `core/middleware.py`: `RequestContextMiddleware`.
+- `api/v1/endpoints/health.py`: pgvector and AI status.
+- `GET /ai/usage`.
+- `scripts/smoke_test.py`.
+- `tests/test_monitoring.py` (13 tests).
+
+Frontend:
+- `components/ai/AIUsageCard.jsx` (+ test).
+- `SystemStatusPage.jsx`: pgvector and AI rows, plus the usage card.
+
+Deployment:
+- `render.yaml`;
+- `.github/workflows/ci.yml` (Python 3.13);
+- `docs/deployment.md`.
+
+### E. Code explained
+
+**1. Measuring at one point.** All Gemini traffic already went through `GeminiProvider._guard`, so that's where we time it. It records success with token counts, or failure with the error type (`AIRateLimitedError:429`). One place means nothing can be forgotten, including embeddings and agent steps.
+
+**2. ContextVar: a per-request global.** The provider doesn't know which user or route it's serving, and it shouldn't. `track_ai_usage` (a router-level dependency) creates an empty list in a `ContextVar`; the provider appends to it; when the request ends, the list is saved with the user and route. It works with concurrent requests because each request has its own context.
+- *Subtle point:* the dependency is `async` on purpose. Sync dependencies run in worker threads with a *copy* of the context, so a list set there would be invisible to the endpoint.
+
+**3. Recording failures too.** The `yield` dependency's `finally` saves events even when the endpoint raised. Failed calls are exactly what monitoring must see. If the request failed, it first rolls back, so half-finished changes are never committed along with the monitoring rows (tested: a failed chat stores the usage event but no chat messages).
+
+**4. A daily budget.** `ai_rate_limit` already ran before every AI endpoint; now it also sums today's tokens (`ix_ai_usage_events_user_created` makes that a fast index range scan). At the limit it returns `429 ai_budget_exceeded`, *before* any call to Gemini. The per-minute rate limit stops bursts; the daily budget stops slow, steady abuse.
+
+**5. Percentiles, not just averages.** `percentile_cont(0.95)` gives the p95 latency: 95% of calls were faster than this. One 40-second timeout barely moves an average, but users notice it, and p95 shows it.
+
+**6. Request ids and structured logs.**
+- `RequestContextMiddleware` (the outermost layer) gives every request an id, returns it in `X-Request-ID`, and logs one line: method, path, status, duration.
+- A logging filter attaches the same id to *every* log line, including AI calls and errors. So one search in Render's logs shows everything about one failing request.
+- In production the logs are JSON, so they can be filtered by field.
+- Privacy: no query strings are logged (search terms can be personal), and an incoming id is only accepted if it matches a strict pattern (this prevents log injection).
+
+**7. A health check that is honest and cheap.** It now reports `pgvector` (version or `missing`) and `ai` (`configured` or `not_configured`). Only the database decides 503: without AI the app still works. It never calls Gemini, because Render calls it every few seconds.
+
+**8. Deployment as code.** `render.yaml` describes the API service:
+- region next to Neon;
+- migrations at start-up;
+- the health check gates traffic;
+- `buildFilter` skips frontend-only commits;
+- secrets as `sync: false`, which means *declared* in git but *entered* in the dashboard.
+
+**9. A smoke test.** It's read-only and makes 12 checks against the live URL: health, pgvector, AI, production mode, security headers, 401 on protected routes, hidden docs, and CORS (allowed for your frontend, blocked for others). It was verified by starting the API locally with `ENVIRONMENT=production`: 12/12 passed, with JSON logs.
+
+### F. Flow: one Career Assistant message in production
+1. The browser sends `POST /api/v1/ai/chat` → `RequestContextMiddleware` assigns `request_id=4285…` and starts a timer.
+2. `track_ai_usage` starts an empty event list → `ai_rate_limit` checks requests per minute **and** today's tokens.
+3. The endpoint runs. The agent makes 3 Gemini calls, and each `_guard` records `{operation, model, latency_ms, tokens, success}` and logs `ai_call … [4285…]`.
+4. The response is ready → `track_ai_usage` saves 3 rows to `ai_usage_events`.
+5. The middleware logs `POST /api/v1/ai/chat -> 200 in 2310ms [4285…]` and adds `X-Request-ID: 4285…`.
+6. The "Your AI usage" card now includes these calls, and tomorrow the budget resets.
+
+### G. Testing
+- `pytest tests/test_monitoring.py -v` (13 tests):
+  - events recorded per request;
+  - failures recorded but the request's changes rolled back;
+  - embeddings from indexing recorded;
+  - nothing stored without AI calls;
+  - the real provider's `_guard` measures success and 429;
+  - the budget blocks *before* calling AI, yesterday doesn't count, it's per user, and `0` disables it;
+  - the usage summary (error rate, p95, isolation between users);
+  - request id generated, echoed, and unsafe ids replaced;
+  - no query string in logs;
+  - JSON log format;
+  - health reports pgvector.
+- Frontend: `AIUsageCard.test.jsx` (numbers, budget meter, feature names, period selector) and the status page feature rows.
+- Production-mode run: `ENVIRONMENT=production … uvicorn` + `scripts/smoke_test.py` → 12/12 PASS.
+
+### H. Interview questions
+1. **How do you monitor an LLM feature in production?** Record every call (model, latency, tokens, success or error type, feature) at the single point where calls happen. Watch the error rate, p95 latency and token spend per feature and per user. Correlate with request ids. Alert on error spikes and budget anomalies.
+2. **How do you control AI costs?** Validate before calling, cap input size, cache identical requests, rate-limit per user, set a daily token budget per user, choose a cheaper model where quality allows, and measure everything, because you can't control what you don't measure.
+3. **Why p95 instead of average latency?** Averages hide the slow tail that users actually feel. p95 or p99 shows it.
+4. **What's a request id, and why put it on every log line?** A unique id per request, returned to the client. It ties together all the logs (HTTP, database, AI) of one request across a busy server, so "it failed at 10:42" becomes a single search.
+5. **How do you keep secrets out of a deployment repository?** Declare variables in the blueprint without values (`sync: false`), enter them in the provider's dashboard, use different keys per environment, refuse unsafe defaults at start-up, and never put secrets in `VITE_*` variables (they end up in the browser).
+
+### I. Practice tasks
+1. **Easy:** add a `GET /ai/usage/today` endpoint returning only `tokens_today` and the limit, and show "x% of today's AI budget used" in the sidebar.
+2. **Medium:** add an alert. If more than 20% of AI calls in the last 15 minutes failed, log a `WARNING ai_error_spike` line (Render can notify on log patterns).
+3. **Stretch:** estimate cost. Add a price table per model (input and output price per million tokens) to settings, and show estimated spend per feature in the usage card. Label it clearly as an estimate.

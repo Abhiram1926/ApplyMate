@@ -153,3 +153,47 @@ class ChatResponse(BaseModel):
     session: ChatSessionSummary
     user_message: ChatMessageRead
     assistant_message: ChatMessageRead
+
+
+# ---------- Phase 16: AI usage monitoring ----------
+
+
+class UsageTotals(BaseModel):
+    calls: int
+    errors: int
+    error_rate: float | None  # 0.05 = 5% of calls failed
+    total_tokens: int
+    avg_latency_ms: int | None
+    p95_latency_ms: int | None
+
+
+class UsageGroup(BaseModel):
+    name: str
+    calls: int
+    errors: int
+    total_tokens: int
+    avg_latency_ms: int | None
+
+
+class UsageDay(BaseModel):
+    date: str
+    calls: int
+    total_tokens: int
+
+
+class UsageError(BaseModel):
+    created_at: datetime
+    endpoint: str
+    operation: str
+    error_code: str | None
+
+
+class AIUsageSummary(BaseModel):
+    days: int
+    daily_token_limit: int | None
+    tokens_today: int
+    totals: UsageTotals
+    by_endpoint: list[UsageGroup]
+    by_operation: list[UsageGroup]
+    daily: list[UsageDay]
+    recent_errors: list[UsageError]

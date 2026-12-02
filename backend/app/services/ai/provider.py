@@ -11,6 +11,7 @@ The API key is read from the server environment. It never reaches the browser.
 
 import logging
 import math
+import time
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Generic, Protocol, TypeVar
@@ -18,6 +19,7 @@ from typing import Any, Generic, Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import get_settings
+from app.services.ai import monitoring
 from app.services.ai.errors import (
     AIInvalidResponseError,
     AINotConfiguredError,
@@ -152,7 +154,7 @@ class GeminiProvider:
         )
         # One retry: models occasionally return malformed JSON; a second attempt usually succeeds.
         for attempt in (1, 2):
-            response = self._call(contents=prompt, config=config)
+            response = self._call(contents=prompt, config=config, operation="generate_json")
             try:
                 data = schema.model_validate_json(response.text or "")
                 return AIResult(data=data, model=self.model_name, usage=self._usage(response))
@@ -164,7 +166,7 @@ class GeminiProvider:
         types = self._types
         contents = [types.Content(role=turn.role, parts=[types.Part(text=turn.text)]) for turn in turns]
         config = types.GenerateContentConfig(system_instruction=system, temperature=temperature, max_output_tokens=1500)
-        response = self._call(contents=contents, config=config)
+        response = self._call(contents=contents, config=config, operation="generate_text")
         text = (response.text or "").strip()
         if not text:
             raise AIInvalidResponseError()
@@ -183,7 +185,10 @@ class GeminiProvider:
         for start in range(0, len(texts), EMBED_BATCH_SIZE):
             batch = texts[start : start + EMBED_BATCH_SIZE]
             config = self._types.EmbedContentConfig(task_type=task_type, output_dimensionality=EMBEDDING_DIMENSIONS)
-            response = self._guard(lambda: self._client.models.embed_content(model=self.embedding_model, contents=batch, config=config))
+            response = self._guard(
+                lambda: self._client.models.embed_content(model=self.embedding_model, contents=batch, config=config),
+                operation="embed", model=self.embedding_model, items=len(batch),
+            )
             embeddings = response.embeddings or []
             if len(embeddings) != len(batch):
                 raise AIInvalidResponseError()
@@ -209,7 +214,7 @@ class GeminiProvider:
             config.tool_config = types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode=mode))
             config.automatic_function_calling = types.AutomaticFunctionCallingConfig(disable=True)
 
-        response = self._call(contents=[self._content(turn) for turn in turns], config=config)
+        response = self._call(contents=[self._content(turn) for turn in turns], config=config, operation="generate_with_tools")
         candidate = (response.candidates or [None])[0]
         content = getattr(candidate, "content", None)
         calls = [
@@ -237,22 +242,29 @@ class GeminiProvider:
 
     # ---------- internals ----------
 
-    def _call(self, *, contents, config):
-        return self._guard(lambda: self._client.models.generate_content(model=self.model_name, contents=contents, config=config))
+    def _call(self, *, contents, config, operation: str):
+        return self._guard(lambda: self._client.models.generate_content(model=self.model_name, contents=contents, config=config), operation=operation)
 
-    def _guard(self, request):
-        """Run one SDK request and translate every failure into our friendly AI errors."""
+    def _guard(self, request, *, operation: str, model: str | None = None, items: int | None = None):
+        """Run one SDK request, measure it (monitoring) and translate every failure into our friendly AI errors."""
         from google.genai import errors as genai_errors
 
+        model = model or self.model_name
+        started = time.perf_counter()
         try:
-            return request()
+            response = request()
         except genai_errors.APIError as exc:
-            raise translate_api_error(exc) from exc
+            error = translate_api_error(exc)
+            monitoring.record(operation=operation, model=model, started=started, success=False, error_code=f"{type(error).__name__}:{getattr(exc, 'code', '')}", items=items)
+            raise error from exc
         except Exception as exc:  # network problems, timeouts
-            if "timeout" in type(exc).__name__.lower():
-                raise AITimeoutError() from exc
-            logger.exception("Unexpected Gemini error")
-            raise AIUnavailableError() from exc
+            error = AITimeoutError() if "timeout" in type(exc).__name__.lower() else AIUnavailableError()
+            if isinstance(error, AIUnavailableError):
+                logger.exception("Unexpected Gemini error")
+            monitoring.record(operation=operation, model=model, started=started, success=False, error_code=type(error).__name__, items=items)
+            raise error from exc
+        monitoring.record(operation=operation, model=model, started=started, success=True, usage=self._usage(response), items=items)
+        return response
 
     @staticmethod
     def _usage(response) -> TokenUsage:
