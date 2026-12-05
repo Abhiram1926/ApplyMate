@@ -77,6 +77,22 @@
     outline: 2px solid var(--color-primary-600);
     outline-offset: 2px;
   }
+  /* Text fields: no outline floating outside the border (it looked like a double border).
+     The field's own border turns brand color with a soft glow instead. */
+  &:is(input, select, textarea):focus-visible {
+    outline: none;
+    border-color: var(--color-primary-500);
+    box-shadow: 0 0 0 3px rgb(81 69 205 / 0.15);
+  }
+}
+
+/* Dark, nearly invisible scrollbar for the sidebar: it only shows when the window is short. */
+@utility sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.12) transparent;
+  &::-webkit-scrollbar { width: 6px; }
+  &::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.12); border-radius: 9999px; }
+  &::-webkit-scrollbar-track { background: transparent; }
 }
 
 /* Loading placeholder with a soft moving highlight. Usage: <div className="skeleton h-4 w-32" /> */
@@ -103,6 +119,11 @@
   h1, h2, h3 {
     font-family: var(--font-display);
     letter-spacing: -0.01em;
+  }
+  /* Slim, quiet scrollbars (the sidebar and long lists). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.45) transparent;
   }
   ::selection {
     background: var(--color-primary-100);

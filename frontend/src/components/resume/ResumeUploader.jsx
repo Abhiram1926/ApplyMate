@@ -81,7 +81,7 @@ export default function ResumeUploader({ onUploaded }) {
         <span className="grid size-12 place-items-center rounded-2xl bg-surface text-primary-600 shadow-card ring-1 ring-primary-100">
           <UploadCloud className="size-6" aria-hidden="true" />
         </span>
-        <span className="mt-3 break-all text-sm font-semibold text-ink">{file ? file.name : 'Drop your PDF here, or click to browse'}</span>
+        <span className="mt-3 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{file ? file.name : 'Drop your PDF here, or click to browse'}</span>
         <span className="mt-1 text-xs text-muted">{file ? formatFileSize(file.size) : `PDF only · up to ${MAX_RESUME_MB} MB · max 10 pages`}</span>
         <input
           ref={inputRef}

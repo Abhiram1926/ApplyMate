@@ -57,14 +57,14 @@ export default function AnalyticsPage() {
         </section>
 
         {!data ? (
-          <div className="grid gap-6 xl:grid-cols-3"><SkeletonCard lines={7} className="xl:col-span-2" /><SkeletonCard lines={7} /></div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-3"><SkeletonCard lines={7} className="xl:col-span-2" /><SkeletonCard lines={7} /></div>
         ) : (
           <>
-            <div className="grid gap-6 xl:grid-cols-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-3">
               <ApplicationsTrendChart className="xl:col-span-2" data={data.applications_over_time} />
               <StatusPipeline data={data.status_distribution} />
             </div>
-            <div className="grid gap-6 xl:grid-cols-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-3">
               <MonthlyActivityChart className="xl:col-span-2" data={data.monthly_activity} />
               <TopCompanies companies={companies.data?.items} />
             </div>

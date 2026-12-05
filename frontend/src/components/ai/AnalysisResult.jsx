@@ -36,7 +36,7 @@ function Section({ title, children }) {
   )
 }
 
-const IMPORTANCE_TONE = { high: 'danger', medium: 'warning', low: 'neutral' }
+const IMPORTANCE_TONE = { high: 'primary', medium: 'secondary', low: 'neutral' }
 const STATUS_META = {
   met: { icon: CheckCircle2, className: 'text-emerald-600', label: 'Met' },
   partial: { icon: CircleDashed, className: 'text-amber-600', label: 'Partial' },

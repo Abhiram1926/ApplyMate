@@ -97,10 +97,10 @@ export default function CompaniesPage() {
       {query.error && <Alert className="mb-4" title="Could not load companies">{getErrorMessage(query.error)}</Alert>}
 
       {query.loading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <SkeletonCard key={index} lines={3} />)}</div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <SkeletonCard key={index} lines={3} />)}</div>
       ) : data?.items.length ? (
         <>
-          <ul aria-label="Companies" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul aria-label="Companies" className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {data.items.map((company) => <CompanyCard key={company.id} company={company} />)}
           </ul>
           <Card className="mt-4 overflow-hidden empty:hidden">

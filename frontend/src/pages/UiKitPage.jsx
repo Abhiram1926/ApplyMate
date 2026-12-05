@@ -119,7 +119,7 @@ export default function UiKitPage() {
         </Section>
 
         <Section title="Empty state & spinner" description="Used whenever a list has no data or is loading.">
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2">
             <div className="rounded-lg border border-dashed border-slate-300">
               <EmptyState icon={Inbox} title="No resumes yet" description="Upload a PDF resume to get started." />
             </div>
@@ -184,7 +184,7 @@ function FormDemo({ onToast }) {
 
   return (
     <Section title="Form controls" description="Labels, hints, required markers and validation errors. Submit it empty to see errors.">
-      <form onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={handleSubmit} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
         <Input label="Full name" name="name" value={values.name} onChange={handleChange} error={errors.name} required autoComplete="name" />
         <Input label="Email" name="email" type="email" value={values.email} onChange={handleChange} error={errors.email} required hint="We never share your email." autoComplete="email" />
         <Select label="Status" name="status" value={values.status} onChange={handleChange} error={errors.status} required placeholder="Choose a status" options={APPLICATION_STATUSES} />

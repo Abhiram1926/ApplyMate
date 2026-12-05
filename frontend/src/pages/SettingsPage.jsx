@@ -36,7 +36,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" icon={Settings} description="Manage your profile and account security." />
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Settings sections" className="lg:sticky lg:top-24 lg:h-fit">
           <ul className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1.5 shadow-card lg:flex-col">
             {SECTIONS.map(({ id, label, icon: Icon }) => (

@@ -14,6 +14,7 @@ import Badge from '../components/common/Badge'
 import Alert from '../components/common/Alert'
 import Spinner from '../components/common/Spinner'
 import ConfirmDialog from '../components/common/ConfirmDialog'
+import Modal from '../components/common/Modal'
 import AIStatusBanner from '../components/ai/AIStatusBanner'
 import TruthfulnessNotice from '../components/ai/TruthfulnessNotice'
 import { PREP_PER_LEVEL } from '../components/ai/InterviewPrepCTA'
@@ -103,40 +104,21 @@ export default function InterviewPrepPage() {
       ) : !hasSets && !selectedId ? (
         <GetStarted sources={sources.data?.items ?? []} loadingSources={sources.loading && !sources.data} onCreated={onCreated} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0 space-y-6">
-            {loadError && <Alert>{loadError}</Alert>}
-            {loadingSet && !prep ? (
-              <Card><CardBody className="py-16"><Spinner label="Opening prep set…" /></CardBody></Card>
-            ) : prep ? (
-              <PrepSet key={prep.id} prep={prep} onDeleted={onDeleted} onRegenerated={onCreated} />
-            ) : null}
-          </div>
-
-          <aside className="space-y-6" aria-label="Prep sets">
-            <NewPrepCard sources={sources.data?.items ?? []} onCreated={onCreated} />
-            <Card>
-              <CardHeader title="Your prep sets" description={`${sets.data?.total ?? 0} saved`} />
-              <ul className="max-h-[28rem] divide-y divide-slate-100 overflow-y-auto">
-                {(sets.data?.items ?? []).map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => openSet(item.id)}
-                      aria-current={item.id === selectedId ? 'true' : undefined}
-                      className={cn('focus-ring flex w-full items-start gap-3 px-5 py-3 text-left hover:bg-slate-50', item.id === selectedId && 'bg-primary-50/70')}
-                    >
-                      <GraduationCap className={cn('mt-0.5 size-4 shrink-0', item.id === selectedId ? 'text-primary-700' : 'text-muted')} aria-hidden="true" />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium text-ink">{prepTitle(item.title)}</span>
-                        <span className="text-xs text-muted">{formatDate(item.created_at)}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </aside>
+        <div className="space-y-6">
+          <SetSwitcher
+            sets={sets.data?.items ?? []}
+            total={sets.data?.total ?? 0}
+            selectedId={selectedId}
+            onOpen={openSet}
+            sources={sources.data?.items ?? []}
+            onCreated={onCreated}
+          />
+          {loadError && <Alert>{loadError}</Alert>}
+          {loadingSet && !prep ? (
+            <Card><CardBody className="py-16"><Spinner label="Opening prep set…" /></CardBody></Card>
+          ) : prep ? (
+            <PrepSet key={prep.id} prep={prep} onDeleted={onDeleted} onRegenerated={onCreated} />
+          ) : null}
         </div>
       )}
     </>
@@ -191,7 +173,7 @@ function GetStarted({ sources, loadingSources, onCreated }) {
         </p>
       </div>
       <CardBody className="space-y-6">
-        <ol className="grid gap-4 sm:grid-cols-3">
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-3">
           {steps.map(({ icon: Icon, title, text }, index) => (
             <li key={title} className="rounded-xl border border-slate-200 p-4">
               <span className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -224,30 +206,77 @@ function GetStarted({ sources, loadingSources, onCreated }) {
   )
 }
 
-function NewPrepCard({ sources, onCreated }) {
+// Compact bar above the set: switch between saved sets, or start a new one in a dialog.
+function SetSwitcher({ sets, total, selectedId, onOpen, sources, onCreated }) {
+  const [newOpen, setNewOpen] = useState(false)
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <label className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="hidden shrink-0 text-sm font-medium text-muted sm:block">Prep set</span>
+        <span className="sr-only sm:hidden">Prep set</span>
+        <select
+          aria-label="Prep set"
+          value={selectedId ?? ''}
+          onChange={(event) => onOpen(event.target.value)}
+          className="focus-ring h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface pl-3 pr-8 text-sm font-medium text-ink shadow-card hover:border-slate-300"
+        >
+          {sets.map((item) => <option key={item.id} value={item.id}>{prepTitle(item.title)} · {formatDate(item.created_at)}</option>)}
+        </select>
+      </label>
+      <div className="flex items-center gap-3">
+        <span className="hidden text-xs text-muted md:block">{total} saved</span>
+        <Button leftIcon={Sparkles} onClick={() => setNewOpen(true)} className="flex-1 sm:flex-none">New prep set</Button>
+      </div>
+      <NewPrepModal open={newOpen} onClose={() => setNewOpen(false)} sources={sources} onCreated={(created) => { setNewOpen(false); onCreated(created) }} />
+    </div>
+  )
+}
+
+function NewPrepModal({ open, onClose, sources, onCreated }) {
   const [analysisId, setAnalysisId] = useState('')
   const { create, creating, error } = useCreatePrep(onCreated)
   useEffect(() => { if (!analysisId && sources.length) setAnalysisId(sources[0].id) }, [sources, analysisId])
 
   return (
-    <Card>
-      <CardHeader title="New prep set" description="From any of your analyses" />
-      <CardBody className="space-y-3">
-        {sources.length ? (
-          <>
-            <Select label="Analysis" value={analysisId} onChange={(event) => setAnalysisId(event.target.value)} options={sourceOptions(sources)} />
-            <Button className="w-full" leftIcon={Sparkles} loading={creating} onClick={() => create(analysisId)} disabled={!analysisId}>
-              {creating ? 'Writing questions…' : 'Generate prep set'}
-            </Button>
-            {error && <Alert>{error}</Alert>}
-          </>
-        ) : (
-          <Link to="/ai/analyzer" className="focus-ring inline-flex items-center gap-1 rounded text-sm font-medium text-primary-700 hover:text-primary-900">
-            Run a resume analysis first <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        )}
-      </CardBody>
-    </Card>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New prep set"
+      description={`${PREP_PER_LEVEL * 3} questions in three levels, built from one of your analyses.`}
+      footer={sources.length ? (
+        <>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button leftIcon={Sparkles} loading={creating} onClick={() => create(analysisId)} disabled={!analysisId}>
+            {creating ? 'Writing questions… (up to a minute)' : `Generate ${PREP_PER_LEVEL * 3} questions`}
+          </Button>
+        </>
+      ) : null}
+    >
+      {sources.length ? (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-medium text-ink">Build from this analysis</legend>
+          <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
+            {sources.map((item) => (
+              <li key={item.id}>
+                <label className={cn('flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary-600', analysisId === item.id ? 'border-primary-300 bg-primary-50/60' : 'border-line hover:bg-slate-50')}>
+                  <input type="radio" name="prep-source" value={item.id} checked={analysisId === item.id} onChange={() => setAnalysisId(item.id)} className="size-4 accent-primary-600" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink">{item.title}</span>
+                    <span className="text-xs text-muted">{SOURCE_LABELS[item.analysis_type] ?? 'Analysis'} · {formatDate(item.created_at)}</span>
+                  </span>
+                  {item.match_score != null && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-ink">{item.match_score}%</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+          {error && <Alert>{error}</Alert>}
+        </fieldset>
+      ) : (
+        <Link to="/ai/analyzer" className="focus-ring inline-flex items-center gap-1 rounded text-sm font-medium text-primary-700 hover:text-primary-800">
+          Run a resume analysis first <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      )}
+    </Modal>
   )
 }
 
@@ -350,11 +379,11 @@ function PrepSet({ prep, onDeleted, onRegenerated }) {
         actions={
           <div className="flex flex-wrap gap-2">
             {result.source_analysis_id && (
-              <Button size="sm" variant="onDark" leftIcon={RefreshCw} loading={regenerate.creating} onClick={() => regenerate.create(result.source_analysis_id, true)}>
+              <Button size="sm" variant="outline" leftIcon={RefreshCw} loading={regenerate.creating} onClick={() => regenerate.create(result.source_analysis_id, true)}>
                 New questions
               </Button>
             )}
-            <Button size="sm" variant="onDark" leftIcon={Trash2} onClick={() => setDeleteOpen(true)}>
+            <Button size="sm" variant="outline" leftIcon={Trash2} onClick={() => setDeleteOpen(true)}>
               Delete
             </Button>
           </div>
@@ -364,7 +393,7 @@ function PrepSet({ prep, onDeleted, onRegenerated }) {
       {result.truthfulness && <TruthfulnessNotice check={result.truthfulness} />}
 
       {/* toolbar: level tabs + search + filters, kept in view while scrolling */}
-      <div className="sticky top-0 z-10 -mx-1 space-y-3 rounded-xl border border-slate-200 bg-surface/95 p-3 shadow-sm backdrop-blur">
+      <div className="z-10 space-y-3 lg:sticky lg:top-16 lg:-mx-8 lg:bg-canvas/90 lg:px-8 lg:py-3 lg:backdrop-blur-md">
         <div role="tablist" aria-label="Difficulty level" className="flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">
           {['all', ...LEVELS].map((value) => {
             const count = value === 'all' ? questions.length : questions.filter((q) => q.level === value).length
@@ -393,12 +422,12 @@ function PrepSet({ prep, onDeleted, onRegenerated }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search questions, topics…"
-              className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-slate-400"
+              className="focus-ring h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-ink shadow-card placeholder:text-slate-400"
             />
           </label>
           <label className="md:w-48">
             <span className="sr-only">Topic</span>
-            <select value={topic} onChange={(event) => setTopic(event.target.value)} className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-surface px-3 text-sm text-ink">
+            <select value={topic} onChange={(event) => setTopic(event.target.value)} className="focus-ring h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink shadow-card">
               <option value="">All topics</option>
               {topics.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
@@ -477,21 +506,39 @@ function ProgressRing({ value }) {
   const circumference = 2 * Math.PI * radius
   return (
     <div className="relative size-24 shrink-0" role="img" aria-label={`Readiness ${value}%`}>
-      <svg viewBox="0 0 80 80" className="size-full -rotate-90">
-        <circle cx="40" cy="40" r={radius} fill="none" stroke="currentColor" strokeWidth="7" className="text-white/20" />
+      <svg viewBox="0 0 80 80" className="size-full -rotate-90" aria-hidden="true">
+        <circle cx="40" cy="40" r={radius} fill="none" stroke="var(--color-primary-100)" strokeWidth="7" />
         <circle
-          cx="40" cy="40" r={radius} fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round"
+          cx="40" cy="40" r={radius} fill="none" stroke="var(--color-primary-600)" strokeWidth="7" strokeLinecap="round"
           strokeDasharray={circumference} strokeDashoffset={circumference * (1 - value / 100)}
-          className="text-white transition-[stroke-dashoffset] duration-500"
+          className="transition-[stroke-dashoffset] duration-500"
         />
       </svg>
       <span className="absolute inset-0 grid place-items-center text-center">
         <span>
-          <span className="block text-xl font-semibold tabular-nums">{value}%</span>
-          <span className="block text-[10px] uppercase tracking-wider text-white/75">ready</span>
+          <span className="block font-display text-xl font-bold tabular-nums text-ink">{value}%</span>
+          <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">ready</span>
         </span>
       </span>
     </div>
+  )
+}
+
+// A list of skill chips that shows the first few and expands on request.
+function ChipList({ items, tone, renderItem, limit = 8 }) {
+  const [expanded, setExpanded] = useState(false)
+  const visible = expanded ? items : items.slice(0, limit)
+  return (
+    <>
+      <ul className="mt-3 flex flex-wrap gap-1.5">
+        {visible.map((item) => <li key={item}>{renderItem ? renderItem(item) : <Badge tone={tone}>{item}</Badge>}</li>)}
+      </ul>
+      {items.length > limit && (
+        <button type="button" onClick={() => setExpanded((v) => !v)} className="focus-ring mt-2 rounded text-xs font-medium text-primary-700 hover:text-primary-800">
+          {expanded ? 'Show less' : `Show all ${items.length}`}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -500,28 +547,29 @@ function Overview({ prep, questions, progress, gapTopics, activeLevel, onLevel, 
   const practicedCount = questions.filter((q) => progress.practiced.has(q.id)).length
   const readiness = questions.length ? Math.round((practicedCount / questions.length) * 100) : 0
   const strengths = result.strengths ?? []
+  const role = result.role ?? prepTitle(prep.title)
 
   return (
     <Card className="overflow-hidden">
-      <div className="relative bg-gradient-to-br from-primary-800 via-primary-700 to-secondary-700 p-5 text-white sm:p-6">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 size-48 rounded-full bg-white/10 blur-2xl" />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-          {progress.tracked && <ProgressRing value={readiness} />}
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-white/70">Interview prep</p>
-            <h2 className="mt-0.5 text-xl font-semibold leading-snug sm:text-2xl">{result.role ?? prepTitle(prep.title)}</h2>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/80">
-              {result.source_title && <span className="flex items-center gap-1"><FileText className="size-3.5" aria-hidden="true" />{result.source_title}</span>}
-              <span>{questions.length} questions</span>
-              <span>{formatDate(prep.created_at)}</span>
-            </p>
-            <div className="mt-4">{actions}</div>
-          </div>
+      <div className="relative flex flex-col gap-5 border-b border-slate-100 bg-gradient-to-br from-primary-50/80 via-surface to-surface p-5 sm:flex-row sm:items-center sm:p-6">
+        {progress.tracked && <ProgressRing value={readiness} />}
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary-600">Interview prep</p>
+          <h2 className="mt-1 text-[22px] font-bold leading-tight tracking-tight text-ink sm:text-2xl">{role}</h2>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            {result.source_title && result.source_title !== role && (
+              <span className="flex min-w-0 items-center gap-1"><FileText className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{result.source_title}</span></span>
+            )}
+            <span className="flex items-center gap-1"><ListChecks className="size-3.5" aria-hidden="true" />{questions.length} questions</span>
+            {progress.tracked && <span>{practicedCount} practiced</span>}
+            <span>{formatDate(prep.created_at)}</span>
+          </p>
         </div>
+        <div className="sm:self-start">{actions}</div>
       </div>
 
       <CardBody className="space-y-6">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
           {LEVELS.map((value) => {
             const meta = LEVEL_META[value]
             const inLevel = questions.filter((q) => q.level === value)
@@ -554,28 +602,27 @@ function Overview({ prep, questions, progress, gapTopics, activeLevel, onLevel, 
         </div>
 
         {(strengths.length > 0 || gapTopics.length > 0) && (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
             {strengths.length > 0 && (
               <div className="rounded-xl bg-emerald-50/60 p-4">
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-800"><Target className="size-3.5" aria-hidden="true" />Your strengths for this job</p>
-                <ul className="mt-2 flex flex-wrap gap-1.5">{strengths.map((skill) => <li key={skill}><Badge tone="success">{skill}</Badge></li>)}</ul>
+                <ChipList items={strengths} tone="success" />
               </div>
             )}
             {gapTopics.length > 0 && (
               <div className="rounded-xl bg-amber-50/70 p-4">
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-900"><BookOpen className="size-3.5" aria-hidden="true" />Study first: not on your resume</p>
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {gapTopics.map((skill) => {
+                <ChipList
+                  items={gapTopics}
+                  renderItem={(skill) => {
                     const count = questions.filter((q) => q.topic === skill).length
                     return (
-                      <li key={skill}>
-                        <button type="button" onClick={() => onTopic(skill)} className="focus-ring rounded-full" title={`Show the ${count} ${skill} questions`}>
-                          <Badge tone="warning">{skill} <span className="tabular-nums opacity-70">{count}</span></Badge>
-                        </button>
-                      </li>
+                      <button type="button" onClick={() => onTopic(skill)} className="focus-ring rounded-full" title={`Show the ${count} ${skill} questions`}>
+                        <Badge tone="warning">{skill} <span className="tabular-nums opacity-70">{count}</span></Badge>
+                      </button>
                     )
-                  })}
-                </ul>
+                  }}
+                />
                 <p className="mt-2 text-xs text-amber-900/80">Be honest in the interview: say you are learning these, and show how quickly you pick things up.</p>
               </div>
             )}
@@ -617,62 +664,65 @@ function QuestionCard({ number, question, meta, open, onToggleOpen, progress }) 
     <article
       id={`question-${question.id}`}
       aria-labelledby={`question-${question.id}-title`}
-      className={cn('scroll-mt-48 overflow-hidden rounded-xl border bg-surface shadow-sm transition-colors', practiced ? 'border-emerald-200' : 'border-slate-200')}
+      className={cn('scroll-mt-48 rounded-2xl border bg-surface shadow-card transition-all duration-200 hover:shadow-raised', practiced ? 'border-emerald-200 bg-emerald-50/20' : 'border-line', (open || practiceOpen) && 'shadow-raised')}
     >
-      <div className="flex">
-        <span className={cn('w-1 shrink-0', levelMeta.bar)} aria-hidden="true" />
-        <div className="min-w-0 flex-1 space-y-3 p-4 sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg text-xs font-semibold tabular-nums', practiced ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-muted')}>
-              {practiced ? <Check className="size-4" aria-label="Practiced" /> : number}
-            </span>
-            <h3 id={`question-${question.id}-title`} className="min-w-0 flex-1 pt-1 font-medium leading-snug text-ink">{question.question}</h3>
-            {progress.tracked && (
-              <div className="flex shrink-0 gap-1">
-                <button
-                  type="button"
-                  aria-pressed={bookmarked}
-                  aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark question'}
-                  onClick={() => progress.toggleBookmarked(question.id)}
-                  className={cn('focus-ring grid size-9 place-items-center rounded-lg hover:bg-slate-100', bookmarked ? 'text-primary-700' : 'text-muted')}
-                >
-                  {bookmarked ? <BookmarkCheck className="size-4" aria-hidden="true" /> : <Bookmark className="size-4" aria-hidden="true" />}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={practiced}
-                  aria-label={practiced ? 'Mark as not practiced' : 'Mark as practiced'}
-                  onClick={() => progress.togglePracticed(question.id)}
-                  className={cn('focus-ring grid size-9 place-items-center rounded-lg hover:bg-slate-100', practiced ? 'text-emerald-700' : 'text-muted')}
-                >
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-          </div>
+      <div className="space-y-3 p-4 sm:px-5">
+        <div className="flex items-start gap-3">
+          <span
+            className={cn('grid size-8 shrink-0 place-items-center rounded-lg text-xs font-bold tabular-nums', practiced ? 'bg-emerald-100 text-emerald-700' : cn(levelMeta.soft, levelMeta.text))}
+            title={levelMeta.label}
+          >
+            {practiced ? <Check className="size-4" aria-label="Practiced" /> : number}
+          </span>
+          <h3 id={`question-${question.id}-title`} className="min-w-0 flex-1 pt-1 text-[15px] font-semibold leading-snug text-ink">{question.question}</h3>
+          {progress.tracked && (
+            <div className="-mr-1 -mt-0.5 flex shrink-0">
+              <button
+                type="button"
+                aria-pressed={bookmarked}
+                aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark question'}
+                title={bookmarked ? 'Remove bookmark' : 'Bookmark'}
+                onClick={() => progress.toggleBookmarked(question.id)}
+                className={cn('focus-ring grid size-9 place-items-center rounded-lg transition-colors hover:bg-slate-100', bookmarked ? 'text-primary-600' : 'text-slate-400 hover:text-ink')}
+              >
+                {bookmarked ? <BookmarkCheck className="size-[18px]" aria-hidden="true" /> : <Bookmark className="size-[18px]" aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                aria-pressed={practiced}
+                aria-label={practiced ? 'Mark as not practiced' : 'Mark as practiced'}
+                title={practiced ? 'Practiced' : 'Mark as practiced'}
+                onClick={() => progress.togglePracticed(question.id)}
+                className={cn('focus-ring grid size-9 place-items-center rounded-lg transition-colors hover:bg-slate-100', practiced ? 'text-emerald-600' : 'text-slate-400 hover:text-ink')}
+              >
+                <CheckCircle2 className="size-[18px]" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pl-11">
-            <Badge tone={levelMeta.tone}>{levelMeta.label}</Badge>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:pl-11">
+          <div className="flex flex-wrap items-center gap-1.5">
             {type && <Badge tone="neutral"><type.icon className="size-3" aria-hidden="true" />{type.label}</Badge>}
             {question.topic && <Badge tone="primary">{question.topic}</Badge>}
             {question.in_resume === false && <Badge tone="warning"><BookOpen className="size-3" aria-hidden="true" />Not on your resume: study this</Badge>}
           </div>
-          {question.jd_reference && (
-            <p className="pl-11 text-xs text-muted">From the job description: <q className="italic">{question.jd_reference}</q></p>
-          )}
-
-          <div className="flex flex-wrap gap-2 pl-11">
-            <Button size="sm" variant="ghost" aria-expanded={open} onClick={onToggleOpen}>
+          <div className="-ml-2 flex flex-wrap gap-1 sm:ml-0 sm:shrink-0">
+            <Button size="sm" variant="ghost" aria-expanded={open} onClick={onToggleOpen} className={cn(open && 'bg-primary-50 text-primary-700')}>
               <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
               {open ? 'Hide suggested answer' : 'Show suggested answer'}
             </Button>
-            <Button size="sm" variant="ghost" leftIcon={MessageSquareText} aria-expanded={practiceOpen} onClick={() => setPracticeOpen((v) => !v)}>
+            <Button size="sm" variant="ghost" leftIcon={MessageSquareText} aria-expanded={practiceOpen} onClick={() => setPracticeOpen((v) => !v)} className={cn(practiceOpen && 'bg-primary-50 text-primary-700')}>
               {practiceOpen ? 'Close practice' : 'Practice my answer'}
             </Button>
           </div>
+        </div>
 
           {open && (
-            <div className="space-y-2 rounded-lg bg-slate-50 p-4 text-sm sm:ml-11">
+            <div className="animate-rise space-y-2 rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm sm:ml-11">
+              {question.jd_reference && (
+                <p className="text-xs text-muted">From the job description: <q className="italic">{question.jd_reference}</q></p>
+              )}
               <p className="whitespace-pre-wrap leading-relaxed text-ink">{question.suggested_answer}</p>
               {question.key_points?.length > 0 && (
                 <>
@@ -700,7 +750,7 @@ function QuestionCard({ number, question, meta, open, onToggleOpen, progress }) 
               <p className="font-medium text-ink">
                 Score: <span className="text-secondary-700">{feedback.score}/10</span>, {feedback.verdict}
               </p>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Strengths</p>
                   <ul className="mt-1 list-disc space-y-0.5 pl-5">{feedback.strengths.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -716,7 +766,6 @@ function QuestionCard({ number, question, meta, open, onToggleOpen, progress }) 
               </div>
             </div>
           )}
-        </div>
       </div>
     </article>
   )

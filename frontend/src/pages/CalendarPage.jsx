@@ -81,7 +81,7 @@ export default function CalendarPage() {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
             <h2 className="text-lg font-bold tracking-tight" aria-live="polite">{monthTitle}</h2>
@@ -123,7 +123,7 @@ export default function CalendarPage() {
                     {events.slice(0, 2).map((event) => (
                       <span key={event.id} className={cn('flex items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium', EVENT_TYPES[event.type].chip)}>
                         <span className={cn('size-1.5 shrink-0 rounded-full', EVENT_TYPES[event.type].dot)} aria-hidden="true" />
-                        <span className="truncate">{event.start ? `${formatTime(event.start)} ` : ''}{event.title}</span>
+                        <span className="truncate" title={`${event.start ? `${formatTime(event.start)} · ` : ''}${event.title}`}>{event.title}</span>
                       </span>
                     ))}
                     {events.length > 2 && <span className="px-1 text-[11px] text-muted">+{events.length - 2} more</span>}

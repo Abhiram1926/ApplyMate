@@ -59,7 +59,7 @@ export default function AskDocuments({ sourceTypes }) {
               onChange={(event) => setQuestion(event.target.value)}
               onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); ask() } }}
               placeholder="Ask about your resumes and saved job descriptions…"
-              className="focus-ring block w-full resize-none rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm placeholder:text-slate-400"
+              className="focus-ring block w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-slate-400"
             />
             <Button type="submit" leftIcon={Send} loading={loading}>Ask</Button>
           </form>

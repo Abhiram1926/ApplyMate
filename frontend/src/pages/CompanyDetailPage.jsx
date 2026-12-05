@@ -61,7 +61,7 @@ export default function CompanyDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <Card className="overflow-hidden lg:col-span-2">
           <CardHeader title="Applications" description={`${company.application_count} at this company`} />
           <DataTable
