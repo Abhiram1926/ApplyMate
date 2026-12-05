@@ -87,6 +87,7 @@ Free-tier notes:
 FastAPI runs as a **serverless function**:
 - `backend/api/index.py` exposes the ASGI `app`.
 - `backend/vercel.json` rewrites every path to it, allows up to 300 s per request (AI calls), and leaves tests and migrations out of the bundle.
+- `"regions": ["sin1"]` runs the function in Singapore, next to the Neon database (`ap-southeast-1`). Vercel's default is `iad1` (Washington): with the database in Singapore every query crossed the Pacific (~230 ms each), and a dashboard load (8-9 queries) took 2-3 s. Keep the function region and the database region the same.
 
 Differences from Render, and how they're handled:
 
