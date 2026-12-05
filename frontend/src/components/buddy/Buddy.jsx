@@ -1,0 +1,389 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { Maximize2, MessageSquarePlus, Send, X } from 'lucide-react'
+import BuddyCharacter from './BuddyCharacter'
+import FormattedText from '../ai/FormattedText'
+import Citations from '../ai/Citations'
+import AgentActions from '../ai/AgentActions'
+import Button from '../common/Button'
+import Alert from '../common/Alert'
+import { useAuth } from '../../hooks/useAuth'
+import { getChatSession, sendChatMessage } from '../../services/aiService'
+import { getErrorMessage } from '../../utils/apiError'
+import { cn } from '../../utils/cn'
+
+/*
+  Buddy: an animated helper that floats in the corner of every page.
+  Clicking it opens a small chat that uses the same AI as the Career Assistant
+  (POST /ai/chat with the user's applications, documents and agent tools), so anything
+  Buddy proposes still needs the user's confirmation.
+
+  Buddy's moods: waves hello, follows the mouse with its eyes, thinks while the AI answers,
+  smiles when it's done and dozes off after a minute without activity.
+*/
+
+const SESSION_KEY = 'applymate.buddySession'
+const GREETED_KEY = 'applymate.buddyGreeted'
+const SLEEP_AFTER_MS = 60_000
+
+const SUGGESTIONS = [
+  { match: '/dashboard', items: ['What should I focus on this week?', 'Summarize my job search so far.'] },
+  { match: '/applications', items: ['Which applications need a follow-up?', 'Remind me tomorrow at 10am to follow up on my latest application.'] },
+  { match: '/companies', items: ['Which companies have I applied to most?', 'How should I research a company before an interview?'] },
+  { match: '/resumes', items: ['How can I make my resume stronger?', 'Which resume should I use for a backend role?'] },
+  { match: '/calendar', items: ["What's coming up this week?", 'Schedule a follow-up reminder for Friday at 9am.'] },
+  { match: '/ai/analyzer', items: ['How do I improve my keyword coverage honestly?', 'What do recruiters look for in a resume?'] },
+  { match: '/ai/interview-prep', items: ['Help me answer with the STAR method.', 'How do I explain a project I built?'] },
+  { match: '/analytics', items: ['How can I improve my response rate?', 'Is my interview rate good?'] },
+]
+const DEFAULT_SUGGESTIONS = ['What can you help me with?', 'Which skills should I learn next?']
+
+const read = (key) => {
+  try {
+    return window.sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+const write = (key, value) => {
+  try {
+    if (value == null) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, value)
+  } catch {
+    /* storage blocked: Buddy just forgets between reloads */
+  }
+}
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+export default function Buddy() {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  const [greeting, setGreeting] = useState(false)
+  const [mood, setMood] = useState('idle')
+  const [look, setLook] = useState({ x: 0, y: 0 })
+  const [hop, setHop] = useState(false)
+  const [sessionId, setSessionId] = useState(() => read(SESSION_KEY))
+  const [messages, setMessages] = useState([])
+  const [loadedSession, setLoadedSession] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const buddyRef = useRef(null)
+  const launcherRef = useRef(null)
+  const inputRef = useRef(null)
+  const endRef = useRef(null)
+  const lastActivity = useRef(Date.now())
+  const moodTimer = useRef(null)
+
+  const firstName = user?.full_name?.split(' ')[0] ?? 'there'
+  const suggestions = SUGGESTIONS.find((entry) => pathname.startsWith(entry.match))?.items ?? DEFAULT_SUGGESTIONS
+  // The full Career Assistant page already is a chat: no second one on top of it.
+  const hidden = pathname.startsWith('/ai/assistant')
+
+  // A short mood (wave, smile) that returns to idle by itself.
+  const flashMood = useCallback((next, ms) => {
+    clearTimeout(moodTimer.current)
+    setMood(next)
+    moodTimer.current = setTimeout(() => setMood('idle'), ms)
+  }, [])
+
+  // Say hello once per browser session.
+  useEffect(() => {
+    if (hidden || read(GREETED_KEY)) return undefined
+    const show = setTimeout(() => {
+      write(GREETED_KEY, '1')
+      setGreeting(true)
+      flashMood('waving', 1900)
+    }, 1500)
+    const hide = setTimeout(() => setGreeting(false), 9500)
+    return () => {
+      clearTimeout(show)
+      clearTimeout(hide)
+    }
+  }, [hidden, flashMood])
+
+  // Eyes follow the mouse; any activity wakes Buddy up.
+  useEffect(() => {
+    if (hidden) return undefined
+    let frame = 0
+    function onMove(event) {
+      lastActivity.current = Date.now()
+      setMood((current) => (current === 'sleeping' ? 'idle' : current))
+      if (frame || prefersReducedMotion()) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const rect = buddyRef.current?.getBoundingClientRect()
+        if (!rect) return
+        const dx = event.clientX - (rect.left + rect.width / 2)
+        const dy = event.clientY - (rect.top + rect.height / 2)
+        const distance = Math.max(Math.hypot(dx, dy), 1)
+        const strength = Math.min(distance / 300, 1)
+        setLook({ x: (dx / distance) * strength, y: (dy / distance) * strength })
+      })
+    }
+    function onActivity() {
+      lastActivity.current = Date.now()
+      setMood((current) => (current === 'sleeping' ? 'idle' : current))
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('keydown', onActivity)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('keydown', onActivity)
+      cancelAnimationFrame(frame)
+    }
+  }, [hidden])
+
+  // Doze off after a minute of no activity; hop now and then while idle and closed.
+  useEffect(() => {
+    if (hidden) return undefined
+    const interval = setInterval(() => {
+      if (open || sending) return
+      if (Date.now() - lastActivity.current > SLEEP_AFTER_MS) {
+        setMood((current) => (current === 'idle' ? 'sleeping' : current))
+      } else if (!prefersReducedMotion() && Math.random() < 0.35) {
+        setHop(true)
+      }
+    }, 9000)
+    return () => clearInterval(interval)
+  }, [hidden, open, sending])
+
+  useEffect(() => () => clearTimeout(moodTimer.current), [])
+
+  // Reopen the conversation from earlier in this session.
+  useEffect(() => {
+    if (!open || loadedSession) return
+    setLoadedSession(true)
+    if (!sessionId) return
+    getChatSession(sessionId)
+      .then((session) => setMessages(session.messages ?? []))
+      .catch(() => {
+        setSessionId(null)
+        write(SESSION_KEY, null)
+      })
+  }, [open, loadedSession, sessionId])
+
+  useEffect(() => {
+    if (!open) return undefined
+    const launcher = launcherRef.current
+    requestAnimationFrame(() => inputRef.current?.focus())
+    function onKeyDown(event) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      launcher?.focus()
+    }
+  }, [open])
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
+  }, [messages, sending, open])
+
+  if (hidden || !user) return null
+
+  function toggle() {
+    setGreeting(false)
+    lastActivity.current = Date.now()
+    setOpen((value) => {
+      if (!value) flashMood('happy', 1200)
+      return !value
+    })
+  }
+
+  function newChat() {
+    setSessionId(null)
+    write(SESSION_KEY, null)
+    setMessages([])
+    setError('')
+    inputRef.current?.focus()
+  }
+
+  async function send(text) {
+    const message = text.trim()
+    if (!message || sending) return
+    setError('')
+    setSending(true)
+    clearTimeout(moodTimer.current)
+    setMood('thinking')
+    const pending = { id: `pending-${Date.now()}`, role: 'user', content: message, pending: true }
+    setMessages((current) => [...current, pending])
+    setDraft('')
+    try {
+      const response = await sendChatMessage({ sessionId, message, includeContext: true, useDocuments: true, useTools: true })
+      setSessionId(response.session.id)
+      write(SESSION_KEY, response.session.id)
+      setMessages((current) => [...current.filter((item) => item.id !== pending.id), response.user_message, response.assistant_message])
+      flashMood('happy', 2200)
+    } catch (err) {
+      setMessages((current) => current.filter((item) => item.id !== pending.id))
+      setDraft(message)
+      setError(getErrorMessage(err))
+      setMood('idle')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function updateAction(updated) {
+    setMessages((current) =>
+      current.map((message) =>
+        message.actions?.some((action) => action.id === updated.id)
+          ? { ...message, actions: message.actions.map((action) => (action.id === updated.id ? updated : action)) }
+          : message,
+      ),
+    )
+  }
+
+  return createPortal(
+    <>
+      {open && (
+        <section
+          role="dialog"
+          aria-label="Buddy, your job search assistant"
+          className="fixed inset-x-2 bottom-24 z-40 flex h-[min(36rem,calc(100dvh-8rem))] animate-pop flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-overlay sm:inset-x-auto sm:right-6 sm:w-[25rem]"
+        >
+          <header className="relative flex items-center gap-3 overflow-hidden bg-sidebar px-4 py-3 text-white">
+            <div aria-hidden="true" className="absolute -right-10 -top-16 size-40 animate-drift rounded-full bg-primary-600/40 blur-2xl" />
+            <BuddyCharacter mood={mood} look={look} className="relative size-11 shrink-0" />
+            <div className="relative min-w-0 flex-1">
+              <p className="font-display text-base font-bold leading-tight">Buddy</p>
+              <p className="flex items-center gap-1.5 text-xs text-white/60">
+                <span className={cn('size-1.5 rounded-full', sending ? 'animate-pulse bg-amber-300' : 'bg-emerald-400')} aria-hidden="true" />
+                {sending ? 'Thinking…' : 'Your job search buddy'}
+              </p>
+            </div>
+            <div className="relative flex items-center gap-0.5">
+              <button type="button" onClick={newChat} aria-label="New conversation" title="New conversation" className="focus-ring grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+                <MessageSquarePlus className="size-4" aria-hidden="true" />
+              </button>
+              <Link to="/ai/assistant" onClick={() => setOpen(false)} aria-label="Open the full Career Assistant" title="Open the full Career Assistant" className="focus-ring grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+                <Maximize2 className="size-4" aria-hidden="true" />
+              </Link>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close Buddy" className="focus-ring grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+
+          <div className="flex-1 space-y-3 overflow-y-auto bg-canvas/60 p-4" aria-live="polite">
+            {messages.length === 0 && !sending ? (
+              <div className="stagger flex flex-col items-center pt-2 text-center">
+                <BuddyCharacter mood={mood === 'idle' ? 'happy' : mood} look={look} className="size-24" />
+                <h2 className="mt-2 font-display text-lg font-bold text-ink">Hi {firstName}! I&apos;m Buddy.</h2>
+                <p className="mt-1 max-w-xs text-sm text-muted">
+                  Ask me about your applications, resume, interviews or next steps. If I suggest a change, you confirm it first.
+                </p>
+                <div className="mt-4 flex w-full flex-col gap-2">
+                  {suggestions.map((text) => (
+                    <button
+                      key={text}
+                      type="button"
+                      onClick={() => send(text)}
+                      className="focus-ring rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left text-sm text-ink transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:bg-primary-50/50 hover:shadow-card"
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((message) => (
+                <div key={message.id} className={cn('flex animate-rise', message.role === 'user' ? 'justify-end' : 'justify-start')}>
+                  <div
+                    className={cn(
+                      'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
+                      message.role === 'user' ? 'rounded-br-md bg-primary-600 text-white' : 'rounded-bl-md border border-line bg-surface text-ink shadow-card',
+                      message.pending && 'opacity-70',
+                    )}
+                  >
+                    <span className="sr-only">{message.role === 'user' ? 'You said:' : 'Buddy said:'}</span>
+                    {message.role === 'user' ? (
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    ) : (
+                      <>
+                        <FormattedText text={message.content} />
+                        <Citations citations={message.citations} />
+                        <AgentActions actions={message.actions} onChange={updateAction} />
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+            {sending && (
+              <div className="flex animate-rise items-center gap-2" role="status">
+                <span className="sr-only">Buddy is thinking…</span>
+                <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-surface px-3.5 py-3 shadow-card">
+                  {[0, 150, 300].map((delay) => <span key={delay} className="size-1.5 animate-bounce rounded-full bg-primary-400" style={{ animationDelay: `${delay}ms` }} aria-hidden="true" />)}
+                </div>
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          <form onSubmit={(event) => { event.preventDefault(); send(draft) }} className="space-y-2 border-t border-line bg-surface p-3">
+            {error && <Alert>{error}</Alert>}
+            <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-1.5 transition-colors focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-600/10">
+              <label htmlFor="buddy-input" className="sr-only">Message Buddy</label>
+              <textarea
+                id="buddy-input"
+                ref={inputRef}
+                rows={1}
+                value={draft}
+                maxLength={4000}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault()
+                    send(draft)
+                  }
+                }}
+                placeholder="Ask Buddy anything…"
+                className="block max-h-28 min-h-9 w-full resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-slate-400 focus:shadow-none"
+              />
+              <Button type="submit" size="icon" aria-label="Send message" loading={sending} disabled={!draft.trim()} className="size-9 rounded-xl">
+                {!sending && <Send className="size-4" aria-hidden="true" />}
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {/* greeting bubble */}
+      {greeting && !open && (
+        <div role="status" className="fixed bottom-[6.5rem] right-5 z-40 max-w-[15rem] animate-pop rounded-2xl rounded-br-md border border-line bg-surface px-4 py-3 text-sm text-ink shadow-overlay sm:right-7">
+          <button type="button" onClick={() => setGreeting(false)} aria-label="Dismiss" className="focus-ring absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-line bg-surface text-muted shadow-card hover:text-ink">
+            <X className="size-3" aria-hidden="true" />
+          </button>
+          <p className="font-semibold">Hi {firstName}! 👋</p>
+          <p className="mt-0.5 text-muted">I&apos;m Buddy. Ask me anything about your job search.</p>
+        </div>
+      )}
+
+      {/* the launcher: Buddy himself */}
+      <button
+        ref={launcherRef}
+        type="button"
+        onClick={toggle}
+        onMouseEnter={() => mood === 'idle' && flashMood('waving', 1900)}
+        aria-label={open ? 'Close Buddy' : 'Open Buddy, your job search assistant'}
+        aria-expanded={open}
+        className="focus-ring group fixed bottom-3 right-3 z-40 rounded-full sm:bottom-5 sm:right-5"
+      >
+        <span ref={buddyRef} className={cn('block size-[4.5rem] transition-transform duration-200 group-hover:scale-110 group-active:scale-95 sm:size-20', hop && 'buddy-hop')} onAnimationEnd={(event) => event.target === event.currentTarget && setHop(false)}>
+          <BuddyCharacter mood={mood} look={look} className="size-full drop-shadow-[0_10px_18px_rgb(81_69_205/0.35)]" />
+        </span>
+        {open && (
+          <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-ink text-white shadow-raised" aria-hidden="true">
+            <X className="size-3.5" />
+          </span>
+        )}
+      </button>
+    </>,
+    document.body,
+  )
+}

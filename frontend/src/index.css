@@ -125,6 +125,25 @@
   & > *:nth-child(n+8) { animation-delay: 490ms; }
 }
 
+/* ---------- Buddy, the animated assistant (components/buddy) ---------- */
+.buddy-body { transform-box: view-box; animation: buddy-bob 3.2s ease-in-out infinite; }
+.buddy-body-slow { animation-duration: 5s; }
+.buddy-shadow { transform-box: fill-box; transform-origin: center; animation: buddy-shadow 3.2s ease-in-out infinite; }
+.buddy-blink { transform-box: fill-box; transform-origin: center; animation: buddy-blink 4.6s infinite; }
+.buddy-antenna { animation: buddy-pulse 2.4s ease-in-out infinite; }
+.buddy-antenna-busy { animation: buddy-pulse 0.6s ease-in-out infinite; }
+.buddy-wave { transform-box: view-box; animation: buddy-wave 0.9s ease-in-out 2; }
+.buddy-z { opacity: 0; animation: buddy-z 2.4s ease-out infinite; }
+.buddy-hop { animation: buddy-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+@keyframes buddy-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes buddy-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.18 } 50% { transform: scaleX(0.82); opacity: 0.1 } }
+@keyframes buddy-blink { 0%, 92%, 100% { transform: scaleY(1) } 95% { transform: scaleY(0.1) } }
+@keyframes buddy-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.45 } }
+@keyframes buddy-wave { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-28deg) } 75% { transform: rotate(14deg) } }
+@keyframes buddy-z { 0% { opacity: 0; transform: translate(0, 4px) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(6px, -10px) } }
+@keyframes buddy-hop { 0% { transform: translateY(0) scale(1) } 30% { transform: translateY(-14px) scale(1.04, 0.96) } 60% { transform: translateY(0) scale(1.06, 0.94) } 100% { transform: none } }
+
 /* Loading placeholder with a soft moving highlight. Usage: <div className="skeleton h-4 w-32" /> */
 @utility skeleton {
   position: relative;
