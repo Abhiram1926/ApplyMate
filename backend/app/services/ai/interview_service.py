@@ -14,6 +14,7 @@ from app.models import AIAnalysis, JobApplication, Resume, User
 from app.models.enums import AnalysisType
 from app.schemas.ai import EvaluateAnswerRequest, InterviewPrepProgress, InterviewPrepRequest, InterviewQuestionsRequest
 from app.services.ai import truthfulness
+from app.services.ai.titles import job_title_from_description
 from app.services.ai.errors import AIInputError
 from app.services.ai.privacy import prepare_text
 from app.services.ai.prompts import ANSWER_FEEDBACK_SYSTEM, INTERVIEW_PREP_SYSTEM, INTERVIEW_QUESTIONS_SYSTEM
@@ -161,7 +162,7 @@ def _resume_text_for(db: Session, user: User, analysis: AIAnalysis) -> str | Non
 
 def _prep_role(db: Session, analysis: AIAnalysis) -> str:
     application = db.get(JobApplication, analysis.application_id) if analysis.application_id else None
-    return application.job_title if application else analysis.title
+    return application.job_title if application else job_title_from_description(analysis.job_description or analysis.title)
 
 
 def _dedupe_key(text: str) -> str:
@@ -258,7 +259,7 @@ def generate_prep(db: Session, user: User, provider: AIProvider, request: Interv
         analysis_type=AnalysisType.INTERVIEW_QUESTIONS,
         resume_id=source.resume_id,
         application_id=source.application_id,
-        title=f"Interview prep · {source.title}"[:200],
+        title=f"Interview prep · {role}"[:200],
         job_description=job_description,
         input_hash=input_hash,
         result=payload,

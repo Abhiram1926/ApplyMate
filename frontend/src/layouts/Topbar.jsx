@@ -57,11 +57,11 @@ export default function Topbar({ onOpenMenu, menuButtonRef }) {
           type="button"
           onClick={() => setPaletteOpen(true)}
           aria-label="Search pages"
-          className="focus-ring flex h-9 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-sm text-muted transition-colors hover:border-slate-300 hover:text-ink sm:w-56 md:w-64"
+          className="focus-ring flex h-9 items-center gap-2 rounded-lg bg-slate-100 px-3 text-sm text-muted transition-colors hover:bg-slate-200/70 hover:text-ink sm:w-56 md:w-64"
         >
           <Search className="size-4" aria-hidden="true" />
           <span className="hidden flex-1 text-left sm:block">Search pages…</span>
-          <kbd className="hidden rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-medium sm:block">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          <kbd className="hidden font-sans text-[11px] font-medium text-slate-400 sm:block">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
         <NotificationsMenu />
         <span className="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden="true" />

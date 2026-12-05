@@ -10,7 +10,7 @@ export default function StatusSelect({ value, onChange, label = 'Status', disabl
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
       className={cn(
-        'focus-ring h-8 rounded-lg border border-slate-300 bg-surface px-2 text-xs font-medium text-ink hover:border-slate-400 disabled:opacity-60',
+        'focus-ring h-8 rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink hover:border-slate-400 disabled:opacity-60',
         className,
       )}
     >

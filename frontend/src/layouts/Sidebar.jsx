@@ -42,17 +42,20 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-white">
-      <div className={cn('flex h-16 shrink-0 items-center', collapsed ? 'justify-center px-2' : 'px-5')}>
+      <div className={cn('flex h-16 shrink-0 items-center border-b border-white/[0.06]', collapsed ? 'justify-center px-2' : 'px-5')}>
         <BrandMark compact={collapsed} tagline />
       </div>
 
-      <nav aria-label="Main" className={cn('flex-1 space-y-6 overflow-y-auto overflow-x-hidden py-4', collapsed ? 'px-2' : 'px-3')}>
+      <nav
+        aria-label="Main"
+        className={cn('sidebar-scroll flex-1 space-y-4 overflow-y-auto overflow-x-hidden py-2.5', collapsed ? 'px-2' : 'px-3')}
+      >
         {getVisibleSections().map((section) => (
           <div key={section.title}>
             {collapsed ? (
               <div className="mx-auto mb-2 h-px w-6 bg-white/10" aria-hidden="true" />
             ) : (
-              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/40">{section.title}</p>
+              <p className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-white/35">{section.title}</p>
             )}
             <ul className="space-y-0.5">
               {section.items.map((item) => (
@@ -65,35 +68,37 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         ))}
       </nav>
 
-      <div className={cn('shrink-0 space-y-2 border-t border-white/10', collapsed ? 'p-2' : 'p-3')}>
-        {user && !collapsed && (
-          <NavLink
-            to="/settings"
-            onClick={onNavigate}
-            className="focus-ring flex items-center gap-3 rounded-xl bg-white/5 p-2.5 transition-colors hover:bg-white/10"
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-400 to-secondary-500 text-xs font-semibold text-white" aria-hidden="true">
-              {initials(user.full_name)}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-white">{user.full_name}</span>
-              <span className="block truncate text-xs text-white/50">{user.target_role || user.email}</span>
-            </span>
-          </NavLink>
+      <div className={cn('flex shrink-0 items-center gap-2 border-t border-white/[0.08]', collapsed ? 'flex-col px-2 py-3' : 'px-3 py-3')}>
+        {user && (
+          <Tooltip label={user.full_name} disabled={!collapsed} className={cn(!collapsed && 'min-w-0 flex-1')}>
+            <NavLink
+              to="/settings"
+              onClick={onNavigate}
+              aria-label={collapsed ? `Settings for ${user.full_name}` : undefined}
+              className={cn('focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-white/[0.06]', collapsed && 'justify-center')}
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-400 to-secondary-500 text-[11px] font-semibold text-white" aria-hidden="true">
+                {initials(user.full_name)}
+              </span>
+              {!collapsed && (
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-medium leading-tight text-white">{user.full_name}</span>
+                  <span className="block truncate text-[11px] leading-tight text-white/45">{user.target_role || 'View profile'}</span>
+                </span>
+              )}
+            </NavLink>
+          </Tooltip>
         )}
         {onToggleCollapse && (
-          <Tooltip label="Expand sidebar" disabled={!collapsed}>
+          <Tooltip label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             <button
               type="button"
               onClick={onToggleCollapse}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!collapsed}
-              className={cn(
-                'focus-ring flex h-9 items-center gap-2 rounded-lg text-xs font-medium text-white/50 transition-colors hover:bg-white/5 hover:text-white',
-                collapsed ? 'w-full justify-center' : 'w-full px-3',
-              )}
+              className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
-              {collapsed ? <ChevronsRight className="size-4" aria-hidden="true" /> : <><ChevronsLeft className="size-4" aria-hidden="true" />Collapse</>}
+              {collapsed ? <ChevronsRight className="size-4" aria-hidden="true" /> : <ChevronsLeft className="size-4" aria-hidden="true" />}
             </button>
           </Tooltip>
         )}
@@ -102,7 +107,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   )
 }
 
-const itemBase = 'group relative flex items-center gap-3 rounded-lg text-sm font-medium'
+const itemBase = 'group relative flex items-center gap-3 rounded-lg text-[13.5px] font-medium'
 
 function ActiveItem({ item, onNavigate, collapsed }) {
   const Icon = item.icon
@@ -115,8 +120,8 @@ function ActiveItem({ item, onNavigate, collapsed }) {
           cn(
             itemBase,
             'focus-ring w-full transition-colors duration-150',
-            collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2',
-            isActive ? 'bg-white/[0.08] text-white' : 'text-white/60 hover:bg-white/[0.04] hover:text-white',
+            collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-[7px]',
+            isActive ? 'bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.04)]' : 'text-white/60 hover:bg-white/[0.05] hover:text-white',
           )
         }
       >

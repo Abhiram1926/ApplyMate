@@ -78,7 +78,7 @@ export default function SmartSearchPage() {
     <>
       <PageHeader icon={Sparkles} title="Smart Search" description="Search your resumes and job descriptions by meaning, or ask a question and get an answer with sources." />
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-4">
           <div role="tablist" aria-label="Mode" className="inline-flex rounded-lg bg-slate-100 p-1">
             {[
@@ -114,7 +114,7 @@ export default function SmartSearchPage() {
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="e.g. roles that need TypeScript and testing"
                     maxLength={500}
-                    className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-surface pl-9 pr-3 text-sm placeholder:text-slate-400"
+                    className="focus-ring h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm placeholder:text-slate-400"
                   />
                 </div>
                 <Button type="submit" leftIcon={Sparkles} loading={searching}>Search</Button>

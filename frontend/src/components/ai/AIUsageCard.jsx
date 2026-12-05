@@ -44,7 +44,7 @@ export default function AIUsageCard() {
         action={
           <label className="flex items-center gap-2 text-xs text-muted">
             <span>Period</span>
-            <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="focus-ring rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs text-ink">
+            <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="focus-ring rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink">
               <option value={7}>7 days</option>
               <option value={30}>30 days</option>
               <option value={90}>90 days</option>

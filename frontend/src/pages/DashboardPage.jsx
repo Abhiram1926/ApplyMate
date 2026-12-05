@@ -64,7 +64,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader title="Getting started" description="Three steps to set up your job search" />
             <CardBody>
-              <ol className="grid gap-4 md:grid-cols-3">
+              <ol className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
                 {GETTING_STARTED.map((step, index) => (
                   <li key={step.title}>
                     <Link to={step.to} className="focus-ring group flex h-full gap-3 rounded-xl border border-line p-4 transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-raised">
@@ -84,7 +84,7 @@ export default function DashboardPage() {
         <>
           <KeyNumbers s={s} />
 
-          <div className="grid gap-6 xl:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-3">
             {analytics.data ? (
               <ApplicationsTrendChart className="xl:col-span-2" data={analytics.data.applications_over_time} />
             ) : (
@@ -93,7 +93,7 @@ export default function DashboardPage() {
             {analytics.data ? <StatusPipeline data={analytics.data.status_distribution} /> : <SkeletonCard lines={6} />}
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-3">
             <RecentApplications items={s.recent_applications} className="xl:col-span-2" />
             <Card>
               <CardHeader title="Upcoming activities" description="Interviews, reminders, follow-ups" action={<HeaderLink to="/calendar">Calendar</HeaderLink>} />
@@ -246,7 +246,7 @@ function QuickActions() {
   return (
     <section aria-labelledby="quick-actions">
       <h2 id="quick-actions" className="mb-3 text-[15px] font-semibold text-ink">Quick actions</h2>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {QUICK_ACTIONS.map((action) => (
           <li key={action.label}>
             <Link to={action.to} className="focus-ring group flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-raised">
@@ -275,7 +275,7 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-3">
         <SkeletonCard lines={6} className="xl:col-span-2" />
         <SkeletonCard lines={6} />
       </div>

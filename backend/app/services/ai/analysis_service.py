@@ -16,6 +16,7 @@ from app.schemas.common import PaginationParams
 from app.services.ai.errors import AIInputError
 from app.services.ai.privacy import prepare_text
 from app.services.ai import truthfulness
+from app.services.ai.titles import job_title_from_description
 from app.services.ai.prompts import JOB_MATCH_SYSTEM, RESUME_ANALYSIS_SYSTEM, RESUME_OPTIMIZATION_SYSTEM, resume_job_prompt
 from app.services.ai.provider import AIProvider, AIResult
 from app.services.ai.schemas import DISCLAIMER, JobMatchAI, ResumeAnalysisAI, ResumeOptimizationAI, keyword_score, requirement_score
@@ -56,8 +57,7 @@ def _input_hash(kind: AnalysisType, resume: Resume, job_description: str, model:
 def _title(application: JobApplication | None, job_description: str) -> str:
     if application:
         return f"{application.job_title} @ {application.company.name}"[:200]
-    first_line = next((line.strip() for line in job_description.splitlines() if line.strip()), "Job description")
-    return (first_line[:80] + "…") if len(first_line) > 80 else first_line
+    return job_title_from_description(job_description)
 
 
 def run_analysis(db: Session, user: User, provider: AIProvider, request: AnalysisRequest, kind: AnalysisType):

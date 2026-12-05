@@ -40,5 +40,5 @@ export function FilterSelect({ label, value, onChange, options, allLabel, classN
 
 // The row of search + filters above a list.
 export function FilterBar({ children, className }) {
-  return <div className={cn('mb-4 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3 shadow-card sm:flex-row sm:flex-wrap sm:items-center', className)}>{children}</div>
+  return <div className={cn('mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center', className)}>{children}</div>
 }

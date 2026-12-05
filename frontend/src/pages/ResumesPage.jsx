@@ -46,7 +46,7 @@ export default function ResumesPage() {
     <>
       <PageHeader title="Resumes" icon={FileText} description={query.data ? `${resumes.length} version${resumes.length === 1 ? '' : 's'}. The default one is pre-selected for AI analysis.` : 'Keep every version of your resume. The default one is pre-selected for AI analysis.'} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <Card className="h-fit lg:sticky lg:top-24">
           <CardHeader title="Upload a resume" description="Your file stays private to your account." />
           <CardBody>

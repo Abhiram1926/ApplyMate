@@ -25,7 +25,7 @@ import { formatDate } from '../utils/format'
 import { cn } from '../utils/cn'
 
 const MODES = [
-  { id: 'resume_analysis', label: 'Resume analysis', button: 'Analyze', hint: 'Keyword / skill coverage, matching & missing skills, honest improvements and skills to learn.' },
+  { id: 'resume_analysis', label: 'Analysis', button: 'Analyze', hint: 'Keyword / skill coverage, matching & missing skills, honest improvements and skills to learn.' },
   { id: 'job_match', label: 'Job match', button: 'Analyze', hint: 'Requirement-by-requirement fit, project ideas and interview topics.' },
   { id: 'resume_optimization', label: 'Optimize', button: 'Optimize my resume', hint: "Rewrites your EXISTING bullets for this job. Never adds skills, tools or numbers you don't have." },
 ]
@@ -93,7 +93,7 @@ export default function AIAnalyzerPage() {
       <PageHeader icon={ScanSearch} title="AI Resume Analyzer" description="Compare your resume with a job description and get specific, honest feedback." />
       <AIStatusBanner />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,380px)_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <div className="space-y-6">
           <Card>
             <CardHeader title="New analysis" />
@@ -106,7 +106,7 @@ export default function AIAnalyzerPage() {
                     type="button"
                     aria-selected={mode === item.id}
                     onClick={() => setMode(item.id)}
-                    className={cn('focus-ring rounded-md px-3 py-1.5 text-sm font-medium', mode === item.id ? 'bg-surface text-primary-800 shadow-sm' : 'text-muted hover:text-ink')}
+                    className={cn('focus-ring truncate whitespace-nowrap rounded-md px-2 py-1.5 text-[13px] font-medium transition-colors', mode === item.id ? 'bg-surface text-primary-700 shadow-card' : 'text-muted hover:text-ink')}
                   >
                     {item.label}
                   </button>

@@ -125,7 +125,7 @@ export default function CareerAssistantPage() {
       <PageHeader title="Career Assistant" icon={Bot} description="Ask about resumes, job descriptions, interviews, skills or follow-ups." />
       <AIStatusBanner />
 
-      <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card className="h-fit overflow-hidden">
           <div className="border-b border-slate-100 p-3">
             <Button className="w-full" leftIcon={MessageSquarePlus} onClick={newChat}>New conversation</Button>
