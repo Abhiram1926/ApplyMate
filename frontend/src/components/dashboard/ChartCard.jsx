@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BarChart3, Table2 } from 'lucide-react'
 import { Card, CardHeader } from '../common/Card'
+import { cn } from '../../utils/cn'
 
 /*
   Wraps every chart with a "View as table" toggle.
@@ -9,11 +10,11 @@ import { Card, CardHeader } from '../common/Card'
 
   columns: [{ key, header, format? }]   rows: data objects
 */
-export default function ChartCard({ title, description, columns, rows, children, className }) {
+export default function ChartCard({ title, description, columns, rows, children, className, chartClassName = 'h-64' }) {
   const [asTable, setAsTable] = useState(false)
 
   return (
-    <Card className={className}>
+    <Card className={cn('flex flex-col', className)}>
       <CardHeader
         title={title}
         description={description}
@@ -29,7 +30,7 @@ export default function ChartCard({ title, description, columns, rows, children,
           </button>
         }
       />
-      <div className="p-4">
+      <div className="flex-1 p-4">
         {asTable ? (
           <div className="max-h-80 overflow-auto">
             <table className="min-w-full text-sm">
@@ -49,7 +50,7 @@ export default function ChartCard({ title, description, columns, rows, children,
             </table>
           </div>
         ) : (
-          <div className="h-64">{children}</div>
+          <div className={cn('h-full', chartClassName)}>{children}</div>
         )}
       </div>
     </Card>

@@ -28,9 +28,9 @@ export default function DataTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-slate-200 text-sm">
+      <table className="min-w-full divide-y divide-line text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="bg-slate-50">
+        <thead className="bg-slate-50/80">
           <tr>
             {columns.map((column) => {
               const isSorted = sort?.key === column.key
@@ -45,7 +45,7 @@ export default function DataTable({
                   scope="col"
                   aria-sort={ariaSort}
                   className={cn(
-                    'whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted',
+                    'whitespace-nowrap px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted first:pl-6',
                     column.headerClassName,
                   )}
                 >
@@ -80,9 +80,9 @@ export default function DataTable({
             </tr>
           ) : (
             rows.map((row) => (
-              <tr key={getRowId(row)} className="transition-colors hover:bg-slate-50">
+              <tr key={getRowId(row)} className="transition-colors hover:bg-primary-50/40">
                 {columns.map((column) => (
-                  <td key={column.key} className={cn('whitespace-nowrap px-4 py-3 text-ink', column.className)}>
+                  <td key={column.key} className={cn('whitespace-nowrap px-4 py-3.5 text-ink first:pl-6', column.className)}>
                     {column.render ? column.render(row) : row[column.key]}
                   </td>
                 ))}

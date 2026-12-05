@@ -107,7 +107,7 @@ def recent_applications(db: Session, user: User, limit: int = 5) -> list[dict]:
         select(JobApplication).where(JobApplication.user_id == user.id).order_by(JobApplication.created_at.desc()).limit(limit)
     ).unique().all()
     return [
-        {"id": str(a.id), "job_title": a.job_title, "company_name": a.company.name, "status": a.status, "applied_on": a.applied_on.isoformat() if a.applied_on else None}
+        {"id": str(a.id), "job_title": a.job_title, "company_name": a.company.name, "status": a.status, "work_mode": a.work_mode, "location": a.location, "applied_on": a.applied_on.isoformat() if a.applied_on else None}
         for a in rows
     ]
 

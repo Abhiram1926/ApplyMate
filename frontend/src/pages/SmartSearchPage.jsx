@@ -76,7 +76,7 @@ export default function SmartSearchPage() {
 
   return (
     <>
-      <PageHeader title="Smart Search" description="Search your resumes and job descriptions by meaning, or ask a question and get an answer with sources." />
+      <PageHeader icon={Sparkles} title="Smart Search" description="Search your resumes and job descriptions by meaning, or ask a question and get an answer with sources." />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
         <div className="space-y-4">

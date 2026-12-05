@@ -51,7 +51,7 @@ describe('ApplicationsPage', () => {
     renderPage()
     const link = await screen.findByRole('link', { name: 'React Developer' })
     expect(link).toHaveAttribute('href', '/applications/a1')
-    expect(screen.getByText('Acme')).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: 'Job applications' })).getByText('Acme')).toBeInTheDocument()
   })
 
   it('sends the status filter and sort to the API', async () => {

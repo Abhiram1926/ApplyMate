@@ -13,7 +13,7 @@ export default function NotFoundPage() {
         action={
           <Link
             to="/dashboard"
-            className="focus-ring inline-flex h-10 items-center rounded-lg bg-primary-800 px-4 text-sm font-medium text-white hover:bg-primary-900"
+            className="focus-ring inline-flex h-10 items-center rounded-lg bg-primary-600 px-4 text-sm font-medium text-white hover:bg-primary-700"
           >
             Go to dashboard
           </Link>

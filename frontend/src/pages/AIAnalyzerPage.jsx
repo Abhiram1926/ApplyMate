@@ -90,7 +90,7 @@ export default function AIAnalyzerPage() {
 
   return (
     <>
-      <PageHeader title="AI Resume Analyzer" description="Compare your resume with a job description and get specific, honest feedback." />
+      <PageHeader icon={ScanSearch} title="AI Resume Analyzer" description="Compare your resume with a job description and get specific, honest feedback." />
       <AIStatusBanner />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,380px)_1fr]">

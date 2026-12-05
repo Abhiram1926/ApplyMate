@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, Briefcase, ExternalLink, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -64,7 +64,7 @@ export default function ApplicationDetailPage() {
         <ArrowLeft className="size-4" aria-hidden="true" /> All applications
       </Link>
 
-      <PageHeader
+      <PageHeader icon={Briefcase}
         title={application.job_title}
         description={
           <>

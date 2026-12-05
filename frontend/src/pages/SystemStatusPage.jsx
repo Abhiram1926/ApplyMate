@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle, RefreshCw, Server, Database, Monitor, Sparkles, Boxes, MinusCircle } from 'lucide-react'
+import { Activity, Boxes, CheckCircle2, Database, MinusCircle, Monitor, RefreshCw, Server, Sparkles, XCircle } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -70,7 +70,7 @@ export default function SystemStatusPage() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader
+      <PageHeader icon={Activity}
         title="System status"
         description="Checks that every layer of the stack can talk to the next one."
         actions={

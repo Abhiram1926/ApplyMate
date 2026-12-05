@@ -87,7 +87,7 @@ export default function Modal({ open, onClose, title, description, children, foo
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-slate-900/40 p-4 backdrop-blur-[2px] sm:items-center"
       // Close only when the press starts on the backdrop itself, not inside the panel.
       onMouseDown={(event) => event.target === event.currentTarget && onCloseRef.current()}
       data-testid="modal-backdrop"
@@ -99,9 +99,9 @@ export default function Modal({ open, onClose, title, description, children, foo
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={cn('flex max-h-[90vh] w-full flex-col rounded-xl bg-surface shadow-xl outline-none', SIZES[size])}
+        className={cn('flex max-h-[90vh] w-full animate-pop flex-col rounded-2xl border border-line bg-surface shadow-overlay outline-none', SIZES[size])}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
           <div>
             <h2 id={titleId} className="text-lg font-semibold text-ink">
               {title}
@@ -122,12 +122,12 @@ export default function Modal({ open, onClose, title, description, children, foo
           </button>
         </div>
 
-        <div ref={bodyRef} className="overflow-y-auto px-5 py-4">
+        <div ref={bodyRef} className="overflow-y-auto px-6 py-5">
           {children}
         </div>
 
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 rounded-b-2xl border-t border-slate-100 bg-slate-50/60 px-6 py-4 sm:flex-row sm:justify-end">
             {footer}
           </div>
         )}
