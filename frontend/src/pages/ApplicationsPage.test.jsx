@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import ApplicationsPage from './ApplicationsPage'
-import { TestProviders } from '../test/testUtils'
+import { TestProviders, chooseOption } from '../test/testUtils'
 import * as applicationsService from '../services/applicationsService'
 import * as companiesService from '../services/companiesService'
 
@@ -59,7 +59,7 @@ describe('ApplicationsPage', () => {
     renderPage()
     await screen.findByText('React Developer')
 
-    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'interview')
+    await chooseOption(userEvent, screen.getByLabelText('Filter by status'), 'interview')
     await waitFor(() =>
       expect(applicationsService.listApplications).toHaveBeenLastCalledWith(expect.objectContaining({ statuses: ['interview'], page: 1 })),
     )
@@ -78,7 +78,7 @@ describe('ApplicationsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /board/i }))
     const appliedColumn = await screen.findByRole('region', { name: 'Applied column' })
-    await userEvent.selectOptions(within(appliedColumn).getByLabelText(/status for react developer/i), 'interview')
+    await chooseOption(userEvent, within(appliedColumn).getByLabelText(/status for react developer/i), 'interview')
 
     expect(applicationsService.updateApplicationStatus).toHaveBeenCalledWith('a1', 'interview')
     const interviewColumn = screen.getByRole('region', { name: 'Interview column' })
@@ -91,7 +91,7 @@ describe('ApplicationsPage', () => {
     renderPage()
     await screen.findByText('React Developer')
     await userEvent.click(screen.getByRole('button', { name: /board/i }))
-    await userEvent.selectOptions(await screen.findByLabelText(/status for react developer/i), 'offer')
+    await chooseOption(userEvent, await screen.findByLabelText(/status for react developer/i), 'offer')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Server down')
     expect(within(screen.getByRole('region', { name: 'Applied column' })).getByText('React Developer')).toBeInTheDocument()

@@ -1,3 +1,4 @@
+import Dropdown from '../common/Dropdown'
 import { useState } from 'react'
 import { Activity } from 'lucide-react'
 import { Card, CardBody, CardHeader } from '../common/Card'
@@ -42,14 +43,10 @@ export default function AIUsageCard() {
         title="Your AI usage"
         description="Every AI call is measured: tokens, speed and errors."
         action={
-          <label className="flex items-center gap-2 text-xs text-muted">
-            <span>Period</span>
-            <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="focus-ring rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink">
-              <option value={7}>7 days</option>
-              <option value={30}>30 days</option>
-              <option value={90}>90 days</option>
-            </select>
-          </label>
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <span aria-hidden="true">Period</span>
+            <Dropdown size="sm" aria-label="Period" value={days} onChange={(next) => setDays(Number(next))} options={[{ value: 7, label: '7 days' }, { value: 30, label: '30 days' }, { value: 90, label: '90 days' }]} className="w-28" />
+          </div>
         }
       />
       <CardBody className="space-y-5">

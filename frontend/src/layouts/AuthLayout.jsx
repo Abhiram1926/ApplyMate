@@ -3,9 +3,9 @@ import { BarChart3, ScanSearch, MessagesSquare } from 'lucide-react'
 import { BrandMark } from './Sidebar'
 
 const HIGHLIGHTS = [
-  { icon: BarChart3, text: 'Track every application and see your real progress' },
-  { icon: ScanSearch, text: 'Compare your resume with any job description using AI' },
-  { icon: MessagesSquare, text: 'Practice interview questions and get feedback' },
+  { icon: BarChart3, text: 'Track: every application, interview and follow-up in one place' },
+  { icon: ScanSearch, text: 'Tailor: real skill coverage per job, suggestions that never invent skills' },
+  { icon: MessagesSquare, text: 'Prepare: 51 questions per job, from beginner to advanced' },
 ]
 
 // Split layout for login/register: brand panel (desktop only) + form.
@@ -17,8 +17,8 @@ export default function AuthLayout() {
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-16 size-96 rounded-full bg-secondary-600/20 blur-3xl" />
         <BrandMark className="relative" tagline />
         <div className="relative">
-          <h2 className="max-w-md text-4xl font-bold leading-tight tracking-tight text-white">
-            Your AI-powered job search companion.
+          <h2 className="max-w-md text-3xl font-bold leading-tight tracking-tight text-white">
+            Track every application. Tailor your resume honestly. Prepare for the interview.
           </h2>
           <ul className="mt-8 space-y-4">
             {HIGHLIGHTS.map(({ icon: Icon, text }) => (
@@ -31,7 +31,7 @@ export default function AuthLayout() {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/40">© ApplyMate · Your AI-Powered Job Search Companion</p>
+        <p className="relative text-xs text-white/40">© ApplyMate · Track · Tailor · Prepare</p>
       </aside>
 
       <main className="flex items-center justify-center px-4 py-12 sm:px-8">

@@ -14,7 +14,7 @@ export function BrandMark({ className, compact = false, tagline = false }) {
       {!compact && (
         <span className="min-w-0">
           <span className="block font-display text-[17px] font-bold leading-tight tracking-tight text-white">ApplyMate</span>
-          {tagline && <span className="block truncate text-[11px] font-medium text-white/50">AI job search companion</span>}
+          {tagline && <span className="block truncate text-[11px] font-medium tracking-wide text-white/50">Track · Tailor · Prepare</span>}
         </span>
       )}
     </span>
