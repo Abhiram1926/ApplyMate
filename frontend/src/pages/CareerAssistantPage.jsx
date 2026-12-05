@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, MessageSquarePlus, Send, Trash2 } from 'lucide-react'
+import { BellRing, Bot, BookOpenCheck, Compass, FileSearch, GraduationCap, ListChecks, MessageSquarePlus, Send, Trash2, UserRound, Wrench } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -16,11 +16,30 @@ import { getErrorMessage } from '../utils/apiError'
 import { cn } from '../utils/cn'
 
 const SUGGESTIONS = [
-  'Remind me tomorrow at 10am to follow up on my latest application.',
-  'Which skills should I learn next to become a stronger full stack developer?',
-  'Help me explain a project in an interview using the STAR method.',
-  'Review my job search so far and suggest what to focus on this week.',
+  { icon: BellRing, text: 'Remind me tomorrow at 10am to follow up on my latest application.' },
+  { icon: Compass, text: 'Which skills should I learn next to become a stronger full stack developer?' },
+  { icon: GraduationCap, text: 'Help me explain a project in an interview using the STAR method.' },
+  { icon: ListChecks, text: 'Review my job search so far and suggest what to focus on this week.' },
 ]
+
+// Compact on/off chips for the assistant's options. The real checkbox stays (keyboard + screen readers).
+function OptionChip({ checked, onChange, icon: Icon, label, description }) {
+  return (
+    <label title={description} className={cn('inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary-600', checked ? 'bg-primary-50 text-primary-700 ring-primary-200' : 'bg-surface text-muted ring-line hover:text-ink')}>
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="sr-only" aria-label={description} />
+      <Icon className="size-3.5" aria-hidden="true" />
+      {label}
+    </label>
+  )
+}
+
+function Avatar({ role }) {
+  return role === 'user' ? (
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-600" aria-hidden="true"><UserRound className="size-4" /></span>
+  ) : (
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-500 to-secondary-600 text-white shadow-sm" aria-hidden="true"><Bot className="size-4" /></span>
+  )
+}
 
 export default function CareerAssistantPage() {
   const { showToast } = useToast()
@@ -103,18 +122,18 @@ export default function CareerAssistantPage() {
 
   return (
     <>
-      <PageHeader title="Career Assistant" description="Ask about resumes, job descriptions, interviews, skills or follow-ups." />
+      <PageHeader title="Career Assistant" icon={Bot} description="Ask about resumes, job descriptions, interviews, skills or follow-ups." />
       <AIStatusBanner />
 
-      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card className="h-fit overflow-hidden">
           <div className="border-b border-slate-100 p-3">
-            <Button className="w-full" variant="outline" leftIcon={MessageSquarePlus} onClick={newChat}>New conversation</Button>
+            <Button className="w-full" leftIcon={MessageSquarePlus} onClick={newChat}>New conversation</Button>
           </div>
           <nav aria-label="Conversations">
             <ul className="max-h-[50vh] divide-y divide-slate-100 overflow-y-auto">
               {(sessions.data ?? []).map((session) => (
-                <li key={session.id} className={cn('group flex items-center', activeId === session.id && 'bg-primary-50/70')}>
+                <li key={session.id} className={cn('group flex items-center transition-colors hover:bg-slate-50', activeId === session.id && 'bg-primary-50/70 hover:bg-primary-50')}>
                   <button type="button" onClick={() => openSession(session.id)} aria-current={activeId === session.id ? 'true' : undefined} className="focus-ring min-w-0 flex-1 truncate px-4 py-3 text-left text-sm">
                     {session.title}
                   </button>
@@ -128,24 +147,27 @@ export default function CareerAssistantPage() {
           </nav>
         </Card>
 
-        <Card className="flex min-h-[60vh] flex-col">
+        <Card className="flex h-[calc(100dvh-13rem)] min-h-[28rem] flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6" aria-live="polite">
             {messages.length === 0 && !sending ? (
-              <div className="py-8 text-center">
-                <span className="mx-auto grid size-12 place-items-center rounded-xl bg-secondary-50 text-secondary-600"><Bot className="size-6" aria-hidden="true" /></span>
-                <h2 className="mt-3 font-semibold">How can I help with your job search?</h2>
-                <div className="mx-auto mt-5 grid max-w-2xl gap-2 sm:grid-cols-2">
-                  {SUGGESTIONS.map((suggestion) => (
-                    <button key={suggestion} type="button" onClick={() => send(suggestion)} className="focus-ring rounded-lg border border-slate-200 p-3 text-left text-sm text-ink hover:border-primary-300 hover:bg-primary-50/40">
-                      {suggestion}
+              <div className="flex h-full flex-col items-center justify-center py-6 text-center">
+                <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-primary-500 to-secondary-600 text-white shadow-lg shadow-primary-600/25"><Bot className="size-7" aria-hidden="true" /></span>
+                <h2 className="mt-4 text-xl font-bold tracking-tight">How can I help with your job search?</h2>
+                <p className="mt-1 max-w-md text-sm text-muted">I can read your applications and documents, explain things and propose reminders or updates. You confirm every change.</p>
+                <div className="mt-6 grid w-full max-w-2xl gap-2.5 sm:grid-cols-2">
+                  {SUGGESTIONS.map(({ icon: Icon, text }) => (
+                    <button key={text} type="button" onClick={() => send(text)} className="focus-ring group flex items-start gap-3 rounded-xl border border-line bg-surface p-3.5 text-left text-sm text-ink transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-raised">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-600 transition-colors group-hover:bg-primary-100"><Icon className="size-4" aria-hidden="true" /></span>
+                      <span>{text}</span>
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
               messages.map((message) => (
-                <div key={message.id} className={cn('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}>
-                  <div className={cn('max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed', message.role === 'user' ? 'bg-primary-800 text-white' : 'bg-slate-100 text-ink', message.pending && 'opacity-70')}>
+                <div key={message.id} className={cn('flex animate-rise items-end gap-2.5', message.role === 'user' ? 'flex-row-reverse' : 'flex-row')}>
+                  <Avatar role={message.role} />
+                  <div className={cn('max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed', message.role === 'user' ? 'rounded-br-md bg-primary-600 text-white' : 'rounded-bl-md border border-line bg-slate-50 text-ink', message.pending && 'opacity-70')}>
                     <span className="sr-only">{message.role === 'user' ? 'You said:' : 'Assistant said:'}</span>
                     {message.role === 'user' ? (
                       <p className="whitespace-pre-wrap">{message.content}</p>
@@ -161,16 +183,20 @@ export default function CareerAssistantPage() {
               ))
             )}
             {sending && (
-              <div className="flex justify-start">
-                <div className="rounded-2xl bg-slate-100 px-4 py-3 text-sm text-muted" role="status">Thinking…</div>
+              <div className="flex animate-rise items-end gap-2.5">
+                <Avatar role="assistant" />
+                <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-slate-50 px-4 py-3.5" role="status">
+                  <span className="sr-only">Thinking…</span>
+                  {[0, 150, 300].map((delay) => <span key={delay} className="size-1.5 animate-bounce rounded-full bg-primary-400" style={{ animationDelay: `${delay}ms` }} aria-hidden="true" />)}
+                </div>
               </div>
             )}
             <div ref={endRef} />
           </div>
 
-          <form onSubmit={(event) => { event.preventDefault(); send(draft) }} className="space-y-2 border-t border-slate-100 p-4">
+          <form onSubmit={(event) => { event.preventDefault(); send(draft) }} className="space-y-3 border-t border-slate-100 bg-slate-50/50 p-3 sm:p-4">
             {error && <Alert>{error}</Alert>}
-            <div className="flex items-end gap-2">
+            <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2 shadow-card transition-colors focus-within:border-primary-300">
               <label htmlFor="chat-input" className="sr-only">Message</label>
               <textarea
                 id="chat-input"
@@ -179,25 +205,19 @@ export default function CareerAssistantPage() {
                 maxLength={4000}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)"
-                className="focus-ring block w-full resize-none rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm placeholder:text-slate-400"
+                placeholder="Ask anything about your job search…"
+                className="block max-h-40 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-slate-400"
               />
               <Button type="submit" size="icon" aria-label="Send message" loading={sending} disabled={!draft.trim()}>
                 {!sending && <Send className="size-4" aria-hidden="true" />}
               </Button>
             </div>
-            <label className="flex items-center gap-2 text-xs text-muted">
-              <input type="checkbox" checked={useContext} onChange={(event) => setUseContext(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />
-              Let the assistant see a summary of my applications (titles, companies, statuses only)
-            </label>
-            <label className="flex items-center gap-2 text-xs text-muted">
-              <input type="checkbox" checked={useTools} onChange={(event) => setUseTools(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />
-              Agent mode: look up my applications and propose reminders, interviews and status changes (I confirm every change)
-            </label>
-            <label className="flex items-center gap-2 text-xs text-muted">
-              <input type="checkbox" checked={useDocuments} onChange={(event) => setUseDocuments(event.target.checked)} className="size-4 rounded border-slate-300 accent-primary-700" />
-              Answer from my resumes and job descriptions, with sources
-            </label>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Assistant options">
+              <OptionChip checked={useContext} onChange={setUseContext} icon={ListChecks} label="My applications" description="Let the assistant see a summary of my applications (titles, companies, statuses only)" />
+              <OptionChip checked={useTools} onChange={setUseTools} icon={Wrench} label="Agent mode" description="Agent mode: look up my applications and propose reminders, interviews and status changes (I confirm every change)" />
+              <OptionChip checked={useDocuments} onChange={setUseDocuments} icon={FileSearch} label="My documents" description="Answer from my resumes and job descriptions, with sources" />
+              <span className="ml-auto hidden items-center gap-1 text-[11px] text-muted sm:flex"><BookOpenCheck className="size-3.5" aria-hidden="true" />Enter to send · Shift+Enter for a new line</span>
+            </div>
           </form>
         </Card>
       </div>

@@ -92,7 +92,7 @@ export default function InterviewPrepPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader icon={GraduationCap}
         title="Interview Prep"
         description="Questions built from your resume analysis: the job's requirements, your strengths and your gaps, in three difficulty levels."
       />
@@ -213,7 +213,7 @@ function GetStarted({ sources, loadingSources, onCreated }) {
         ) : (
           <div className="flex flex-col items-start gap-3 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">You have no resume analyses yet. Run one first, then come back, or use the button on the result.</p>
-            <Link to="/ai/analyzer" className="focus-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary-800 px-4 text-sm font-medium text-white hover:bg-primary-900">
+            <Link to="/ai/analyzer" className="focus-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary-600 px-4 text-sm font-medium text-white hover:bg-primary-700">
               Analyze my resume <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
@@ -464,7 +464,7 @@ function FilterChip({ active, onClick, icon: Icon, children }) {
       onClick={onClick}
       className={cn(
         'focus-ring inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors',
-        active ? 'bg-primary-800 text-white ring-primary-800' : 'bg-surface text-ink ring-slate-300 hover:bg-slate-50',
+        active ? 'bg-primary-600 text-white ring-primary-800' : 'bg-surface text-ink ring-slate-300 hover:bg-slate-50',
       )}
     >
       <Icon className="size-3.5" aria-hidden="true" />{children}

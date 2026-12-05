@@ -5,6 +5,7 @@ import Sidebar from './Sidebar'
 import Topbar from './Topbar'
 import ErrorBoundary from '../components/common/ErrorBoundary'
 import Spinner from '../components/common/Spinner'
+import { cn } from '../utils/cn'
 
 /*
   The shell around every logged-in page:
@@ -18,9 +19,31 @@ import Spinner from '../components/common/Spinner'
   Below 1024px (Tailwind's `lg`) the sidebar is hidden and opens as a drawer
   from the menu button. <Outlet /> is where React Router renders the matching child route.
 */
+const COLLAPSE_KEY = 'applymate.sidebarCollapsed'
+
+function readCollapsed() {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === '1'
+  } catch {
+    return false // storage blocked (private mode): just start expanded
+  }
+}
+
 export default function AppLayout() {
   const { pathname } = useLocation()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  function toggleCollapsed() {
+    setCollapsed((value) => {
+      try {
+        localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1')
+      } catch {
+        // not critical: the choice just won't be remembered
+      }
+      return !value
+    })
+  }
   const menuButtonRef = useRef(null)
   const closeButtonRef = useRef(null)
 
@@ -40,7 +63,7 @@ export default function AppLayout() {
   }, [mobileNavOpen])
 
   return (
-    <div className="min-h-screen lg:pl-64">
+    <div className={cn('min-h-screen transition-[padding] duration-200', collapsed ? 'lg:pl-[76px]' : 'lg:pl-64')}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:shadow-lg"
@@ -49,22 +72,22 @@ export default function AppLayout() {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <Sidebar />
+      <aside className={cn('fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block', collapsed ? 'w-[76px]' : 'w-64')}>
+        <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
       </aside>
 
       {/* Mobile drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
-          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMobileNavOpen(false)} data-testid="drawer-backdrop" />
-          <div className="relative h-full w-72 max-w-[85%] shadow-xl">
+          <div className="absolute inset-0 animate-fade-in bg-slate-900/50 backdrop-blur-[2px]" onClick={() => setMobileNavOpen(false)} data-testid="drawer-backdrop" />
+          <div className="relative h-full w-72 max-w-[85%] animate-slide-in shadow-overlay">
             <Sidebar onNavigate={() => setMobileNavOpen(false)} />
             <button
               ref={closeButtonRef}
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close navigation menu"
-              className="focus-ring absolute right-3 top-4 rounded-lg p-1.5 text-primary-100 hover:bg-white/10"
+              className="focus-ring absolute right-3 top-4 rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
             >
               <X className="size-5" aria-hidden="true" />
             </button>
@@ -74,12 +97,14 @@ export default function AppLayout() {
 
       <div className="flex min-h-screen flex-col">
         <Topbar onOpenMenu={() => setMobileNavOpen(true)} menuButtonRef={menuButtonRef} />
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
           {/* key: a new page gets a fresh boundary; Suspense shows a spinner while a page's code downloads */}
           <ErrorBoundary key={pathname}>
+            <div key={pathname} className="animate-rise">
             <Suspense fallback={<Spinner label="Loading page…" />}>
               <Outlet />
             </Suspense>
+            </div>
           </ErrorBoundary>
         </main>
       </div>

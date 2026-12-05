@@ -74,12 +74,14 @@ export default function ResumeUploader({ onUploaded }) {
           choose(event.dataTransfer.files?.[0])
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors',
-          dragging ? 'border-primary-500 bg-primary-50' : 'border-slate-300 hover:border-primary-400 hover:bg-slate-50',
+          'flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all duration-200',
+          dragging ? 'scale-[1.01] border-primary-500 bg-primary-50' : file ? 'border-primary-300 bg-primary-50/40' : 'border-slate-300 hover:border-primary-400 hover:bg-primary-50/30',
         )}
       >
-        <UploadCloud className="size-8 text-primary-600" aria-hidden="true" />
-        <span className="mt-2 text-sm font-medium text-ink">{file ? file.name : 'Drop your PDF here, or click to browse'}</span>
+        <span className="grid size-12 place-items-center rounded-2xl bg-surface text-primary-600 shadow-card ring-1 ring-primary-100">
+          <UploadCloud className="size-6" aria-hidden="true" />
+        </span>
+        <span className="mt-3 break-all text-sm font-semibold text-ink">{file ? file.name : 'Drop your PDF here, or click to browse'}</span>
         <span className="mt-1 text-xs text-muted">{file ? formatFileSize(file.size) : `PDF only · up to ${MAX_RESUME_MB} MB · max 10 pages`}</span>
         <input
           ref={inputRef}
@@ -96,11 +98,14 @@ export default function ResumeUploader({ onUploaded }) {
 
       {error && <Alert>{error}</Alert>}
       {uploading && (
-        <div role="progressbar" aria-label="Upload progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full bg-primary-600 transition-all" style={{ width: `${progress}%` }} />
+        <div>
+          <div className="mb-1 flex justify-between text-xs text-muted"><span>Uploading…</span><span className="tabular-nums">{progress}%</span></div>
+          <div role="progressbar" aria-label="Upload progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-gradient-to-r from-primary-500 to-secondary-600 transition-all" style={{ width: `${progress}%` }} />
+          </div>
         </div>
       )}
-      <Button type="submit" leftIcon={FileUp} loading={uploading} disabled={!file || Boolean(error)}>
+      <Button type="submit" className="w-full" leftIcon={FileUp} loading={uploading} disabled={!file || Boolean(error)}>
         Upload resume
       </Button>
     </form>

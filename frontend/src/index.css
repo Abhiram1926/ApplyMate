@@ -3,23 +3,24 @@
 /*
   ApplyMate design tokens.
   Tailwind v4 turns every variable inside @theme into utility classes:
-    --color-primary-700  ->  bg-primary-700, text-primary-700, border-primary-700 ...
+    --color-primary-600  ->  bg-primary-600, text-primary-600, border-primary-600 ...
   Change a value here and every component using it updates.
 */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  /* Primary: deep indigo / navy (main actions, sidebar, focus) */
-  --color-primary-50: #eef2ff;
-  --color-primary-100: #e0e7ff;
-  --color-primary-200: #c7d2fe;
-  --color-primary-300: #a5b4fc;
-  --color-primary-400: #818cf8;
-  --color-primary-500: #6366f1;
-  --color-primary-600: #4f46e5;
-  --color-primary-700: #4338ca;
-  --color-primary-800: #3730a3;
-  --color-primary-900: #312e81;
+  /* Primary: ApplyMate indigo. 600 = brand (#5145CD), 700 = hover (#4338B8). */
+  --color-primary-50: #f2f1fd;
+  --color-primary-100: #e6e4fb;
+  --color-primary-200: #cfcbf7;
+  --color-primary-300: #ada6f0;
+  --color-primary-400: #8a80e7;
+  --color-primary-500: #6b60db;
+  --color-primary-600: #5145cd;
+  --color-primary-700: #4338b8;
+  --color-primary-800: #382f9a;
+  --color-primary-900: #2d277a;
   --color-primary-950: #1e1b4b;
 
   /* Secondary: violet (AI features, highlights) */
@@ -29,7 +30,7 @@
   --color-secondary-600: #7c3aed;
   --color-secondary-700: #6d28d9;
 
-  /* Accent: teal (success-ish highlights, active indicators) */
+  /* Accent: teal (active indicators) */
   --color-accent-50: #f0fdfa;
   --color-accent-100: #ccfbf1;
   --color-accent-400: #2dd4bf;
@@ -42,13 +43,32 @@
   --color-chart-1: #257de0;
   --color-chart-2: #f47230;
   --color-chart-3: #00b894;
-  --color-chart-grid: #e2e8f0;
+  --color-chart-grid: #eef0f4;
 
   /* Surfaces & text */
-  --color-canvas: #f8fafc;   /* light neutral page background */
+  --color-canvas: #f8fafc;   /* page background */
   --color-surface: #ffffff;  /* cards */
-  --color-ink: #0f172a;      /* dark slate text */
+  --color-ink: #111827;      /* main text */
   --color-muted: #64748b;    /* secondary text */
+  --color-line: #e5e7eb;     /* borders */
+  --color-sidebar: #171735;  /* navigation */
+
+  /* Elevation: quiet by default, a little lift on hover */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04);
+  --shadow-raised: 0 4px 12px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-overlay: 0 20px 40px -12px rgb(16 24 40 / 0.25);
+
+  /* Motion: short and subtle */
+  --animate-fade-in: fade-in 180ms ease-out both;
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-slide-in: slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.97) translateY(4px) } to { opacity: 1; transform: none } }
+  @keyframes slide-in { from { transform: translateX(-100%) } to { transform: none } }
+  @keyframes shimmer { 100% { transform: translateX(100%) } }
 }
 
 /* One consistent, accessible keyboard-focus style. Usage: className="focus-ring" */
@@ -59,6 +79,42 @@
   }
 }
 
-body {
-  @apply bg-canvas text-ink font-sans antialiased;
+/* Loading placeholder with a soft moving highlight. Usage: <div className="skeleton h-4 w-32" /> */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background-color: rgb(226 232 240 / 0.7);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+    animation: shimmer 1.4s infinite;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-[14px] text-ink antialiased sm:text-[15px];
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: var(--color-primary-100);
+  }
+}
+
+/* Respect users who ask for less motion: keep the UI, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

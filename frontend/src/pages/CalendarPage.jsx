@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, CalendarPlus, Check, ChevronLeft, ChevronRight, ExternalLink, Trash2, Video } from 'lucide-react'
+import { Bell, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, ExternalLink, Trash2, Video } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -21,9 +21,9 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // Event types are identities, so they get fixed categorical colors, a label and an icon (never color alone).
 export const EVENT_TYPES = {
-  interview: { label: 'Interview', dot: 'bg-[var(--color-chart-1)]' },
-  reminder: { label: 'Reminder', dot: 'bg-[var(--color-chart-2)]' },
-  follow_up: { label: 'Follow-up', dot: 'bg-[var(--color-chart-3)]' },
+  interview: { label: 'Interview', dot: 'bg-[var(--color-chart-1)]', chip: 'bg-sky-50 text-sky-900', edge: 'border-l-[var(--color-chart-1)]' },
+  reminder: { label: 'Reminder', dot: 'bg-[var(--color-chart-2)]', chip: 'bg-orange-50 text-orange-900', edge: 'border-l-[var(--color-chart-2)]' },
+  follow_up: { label: 'Follow-up', dot: 'bg-[var(--color-chart-3)]', chip: 'bg-emerald-50 text-emerald-900', edge: 'border-l-[var(--color-chart-3)]' },
 }
 
 function eventDayKey(event) {
@@ -71,6 +71,7 @@ export default function CalendarPage() {
     <>
       <PageHeader
         title="Calendar"
+        icon={CalendarDays}
         description={`Interviews, reminders and follow-ups, shown in your timezone (${userTimeZone}).`}
         actions={
           <>
@@ -82,10 +83,10 @@ export default function CalendarPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-            <h2 className="text-base font-semibold" aria-live="polite">{monthTitle}</h2>
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
+            <h2 className="text-lg font-bold tracking-tight" aria-live="polite">{monthTitle}</h2>
             <div className="flex items-center gap-1">
-              <Button size="sm" variant="ghost" onClick={() => { setMonth(new Date(today.getFullYear(), today.getMonth(), 1)); setSelectedDay(localDayKey(today)) }}>Today</Button>
+              <Button size="sm" variant="outline" onClick={() => { setMonth(new Date(today.getFullYear(), today.getMonth(), 1)); setSelectedDay(localDayKey(today)) }}>Today</Button>
               <Button size="icon" variant="ghost" aria-label="Previous month" onClick={() => shiftMonth(-1)}><ChevronLeft className="size-4" aria-hidden="true" /></Button>
               <Button size="icon" variant="ghost" aria-label="Next month" onClick={() => shiftMonth(1)}><ChevronRight className="size-4" aria-hidden="true" /></Button>
             </div>
@@ -95,7 +96,7 @@ export default function CalendarPage() {
 
           <div role="grid" aria-label={monthTitle} className="grid grid-cols-7">
             {WEEKDAYS.map((day) => (
-              <div key={day} role="columnheader" className="border-b border-slate-100 py-2 text-center text-xs font-semibold uppercase tracking-wide text-muted">{day}</div>
+              <div key={day} role="columnheader" className="border-b border-slate-100 bg-slate-50/60 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-muted">{day}</div>
             ))}
             {days.map((day) => {
               const key = localDayKey(day)
@@ -112,15 +113,15 @@ export default function CalendarPage() {
                   aria-label={`${formatDate(key, { weekday: 'long', day: 'numeric', month: 'long' })}, ${events.length} event${events.length === 1 ? '' : 's'}`}
                   onClick={() => setSelectedDay(key)}
                   className={cn(
-                    'focus-ring flex min-h-16 flex-col items-stretch gap-1 border-b border-r border-slate-100 p-1.5 text-left sm:min-h-24',
+                    'focus-ring flex min-h-16 flex-col items-stretch gap-1 border-b border-r border-slate-100 p-1.5 text-left transition-colors hover:bg-slate-50 sm:min-h-28',
                     !inMonth && 'bg-slate-50/70 text-slate-400',
-                    isSelected && 'bg-primary-50/70',
+                    isSelected && 'bg-primary-50/70 ring-2 ring-inset ring-primary-300 hover:bg-primary-50',
                   )}
                 >
-                  <span className={cn('grid size-6 place-items-center self-start rounded-full text-xs font-medium', isToday && 'bg-primary-800 text-white')}>{day.getDate()}</span>
+                  <span className={cn('grid size-7 place-items-center self-start rounded-full text-xs font-semibold', isToday && 'bg-primary-600 text-white shadow-sm shadow-primary-600/30')}>{day.getDate()}</span>
                   <span className="hidden flex-col gap-0.5 sm:flex">
                     {events.slice(0, 2).map((event) => (
-                      <span key={event.id} className="flex items-center gap-1 truncate rounded bg-white/80 px-1 text-[11px] text-ink">
+                      <span key={event.id} className={cn('flex items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium', EVENT_TYPES[event.type].chip)}>
                         <span className={cn('size-1.5 shrink-0 rounded-full', EVENT_TYPES[event.type].dot)} aria-hidden="true" />
                         <span className="truncate">{event.start ? `${formatTime(event.start)} ` : ''}{event.title}</span>
                       </span>
@@ -145,15 +146,20 @@ export default function CalendarPage() {
           </div>
         </Card>
 
-        <Card className="h-fit">
+        <Card className="h-fit xl:sticky xl:top-24">
           <CardHeader title={formatDate(selectedDay, { weekday: 'long', day: 'numeric', month: 'long' })} description={`${selectedEvents.length} event(s)`} />
           <CardBody className="space-y-3">
             {query.loading && !query.data && <Spinner />}
-            {selectedEvents.length === 0 && !query.loading && <p className="text-sm text-muted">Nothing on this day.</p>}
+            {selectedEvents.length === 0 && !query.loading && (
+              <div className="py-6 text-center">
+                <CalendarDays className="mx-auto size-6 text-slate-300" aria-hidden="true" />
+                <p className="mt-2 text-sm text-muted">Nothing on this day.</p>
+              </div>
+            )}
             {selectedEvents.map((event) => {
               const [, id] = event.id.split(':')
               return (
-                <div key={event.id} className="rounded-lg border border-slate-200 p-3">
+                <div key={event.id} className={cn('rounded-xl border border-l-4 border-line p-3.5 transition-shadow hover:shadow-raised', EVENT_TYPES[event.type].edge)}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium text-ink">{event.title}</p>
                     <Badge tone={event.status === 'completed' || event.status === 'done' ? 'success' : event.status === 'cancelled' ? 'neutral' : 'primary'}>

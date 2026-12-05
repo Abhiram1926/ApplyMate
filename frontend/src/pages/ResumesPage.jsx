@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AlertTriangle, Download, Eye, FileText, Pencil, Star, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AlertTriangle, Download, Eye, FileText, Pencil, ScanSearch, Star, Trash2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -16,6 +17,8 @@ import { useToast } from '../hooks/useToast'
 import { deleteResume, downloadResume, getResume, listResumes, renameResume, setDefaultResume } from '../services/resumesService'
 import { getErrorMessage } from '../utils/apiError'
 import { formatDateTime, formatFileSize } from '../utils/format'
+import { SkeletonCard } from '../components/common/Skeleton'
+import { cn } from '../utils/cn'
 
 export default function ResumesPage() {
   const { showToast } = useToast()
@@ -41,10 +44,10 @@ export default function ResumesPage() {
 
   return (
     <>
-      <PageHeader title="Resumes" description="Keep every version of your resume. The default one is pre-selected for AI analysis." />
+      <PageHeader title="Resumes" icon={FileText} description={query.data ? `${resumes.length} version${resumes.length === 1 ? '' : 's'}. The default one is pre-selected for AI analysis.` : 'Keep every version of your resume. The default one is pre-selected for AI analysis.'} />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="h-fit">
+        <Card className="h-fit lg:sticky lg:top-24">
           <CardHeader title="Upload a resume" description="Your file stays private to your account." />
           <CardBody>
             <ResumeUploader
@@ -57,7 +60,7 @@ export default function ResumesPage() {
         </Card>
 
         <div className="space-y-4 lg:col-span-2">
-          {query.loading && !query.data && <Spinner label="Loading resumes…" />}
+          {query.loading && !query.data && <><span className="sr-only"><Spinner label="Loading resumes…" /></span><SkeletonCard lines={2} /><SkeletonCard lines={2} /></>}
           {query.error && <Alert title="Could not load resumes">{getErrorMessage(query.error)}</Alert>}
           {query.data && resumes.length === 0 && (
             <Card>
@@ -66,16 +69,17 @@ export default function ResumesPage() {
           )}
 
           {resumes.map((resume) => (
-            <Card key={resume.id}>
-              <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex min-w-0 gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-700">
+            <Card key={resume.id} className={cn('transition-shadow hover:shadow-raised', resume.is_default && 'border-primary-200 ring-1 ring-primary-100')}>
+              <CardBody className="flex flex-col gap-4">
+                <div className="flex min-w-0 gap-4">
+                  <span className="relative grid h-14 w-11 shrink-0 place-items-center rounded-lg border border-red-100 bg-red-50 text-red-600">
                     <FileText className="size-5" aria-hidden="true" />
+                    <span className="absolute -bottom-1.5 rounded bg-red-600 px-1 text-[9px] font-bold uppercase tracking-wide text-white">PDF</span>
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate font-medium text-ink">{resume.title}</h2>
-                      {resume.is_default && <Badge tone="success" dot>Default</Badge>}
+                      <h2 className="truncate text-[15px] font-semibold text-ink">{resume.title}</h2>
+                      {resume.is_default && <Badge tone="primary"><Star className="size-3 fill-current" aria-hidden="true" />Default</Badge>}
                     </div>
                     <p className="truncate text-sm text-muted">{resume.original_filename}</p>
                     <p className="mt-1 text-xs text-muted">
@@ -89,7 +93,10 @@ export default function ResumesPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 sm:justify-end">
+                <div className="-mx-2 flex flex-wrap gap-1 border-t border-slate-100 pt-3">
+                  <Link to="/ai/analyzer" className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-primary-700 transition-colors hover:bg-primary-50">
+                    <ScanSearch className="size-4" aria-hidden="true" /> Analyze
+                  </Link>
                   <Button size="sm" variant="ghost" leftIcon={Eye} disabled={busyId === resume.id}
                     onClick={() => run(resume, async () => setViewing(await getResume(resume.id)))}>
                     Text
@@ -107,7 +114,7 @@ export default function ResumesPage() {
                   <Button size="sm" variant="ghost" leftIcon={Pencil} aria-label={`Rename ${resume.title}`} onClick={() => setRenaming(resume)}>
                     Rename
                   </Button>
-                  <Button size="sm" variant="ghost" leftIcon={Trash2} className="text-red-700" aria-label={`Delete ${resume.title}`} onClick={() => setDeleting(resume)}>
+                  <Button size="sm" variant="ghost" leftIcon={Trash2} className="text-red-700 hover:bg-red-50 sm:ml-auto" aria-label={`Delete ${resume.title}`} onClick={() => setDeleting(resume)}>
                     Delete
                   </Button>
                 </div>

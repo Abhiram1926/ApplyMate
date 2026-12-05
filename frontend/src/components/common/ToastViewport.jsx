@@ -24,7 +24,7 @@ export default function ToastViewport({ toasts, onDismiss }) {
           <div
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-lg"
+            className="pointer-events-auto flex w-full max-w-sm animate-rise items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-raised"
           >
             <Icon className={`mt-0.5 size-5 shrink-0 ${color}`} aria-hidden="true" />
             <div className="min-w-0 flex-1">

@@ -6,7 +6,7 @@ export function controlClasses(hasError) {
   return cn(
     'focus-ring block w-full rounded-lg border bg-surface px-3 text-sm text-ink transition-colors',
     'placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-muted',
-    hasError ? 'border-red-500' : 'border-slate-300 hover:border-slate-400',
+    hasError ? 'border-red-500 bg-red-50/30' : 'border-line shadow-card hover:border-slate-300 focus:border-primary-400',
   )
 }
 

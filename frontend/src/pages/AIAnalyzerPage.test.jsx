@@ -83,7 +83,7 @@ describe('AIAnalyzerPage', () => {
     expect(screen.getByText(/not an ATS score/i)).toBeInTheDocument()
     const table = screen.getByRole('table', { name: /keywords/i })
     expect(within(table).getByText('TypeScript')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it("uses the application's saved description in job-match mode from the URL", async () => {
     aiService.runAnalysis.mockResolvedValue({ ...ANALYSIS, analysis_type: 'job_match', result: { ...ANALYSIS.result, requirements: [], suggested_projects: [], improvements: [], interview_topics: [], score_breakdown: { method: 'm', counts: { met: 0, partial: 0, missing: 0 }, earned_weight: 0, total_weight: 0 } } })

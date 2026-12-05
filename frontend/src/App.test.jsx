@@ -58,7 +58,7 @@ describe('App routing', () => {
 
   it('redirects / to the dashboard for a logged-in user', async () => {
     renderAppAt('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/i })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/dashboard')
   })
 

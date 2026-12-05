@@ -66,9 +66,19 @@ export function getVisibleSections(isDev = import.meta.env.DEV) {
 
 // '/dashboard' -> 'Dashboard' (used by the top bar)
 export function findPageTitle(pathname) {
+  return findPage(pathname)?.label ?? null
+}
+
+// '/applications/123' -> { label: 'Applications', section: 'Job search', to: '/applications', ... }
+export function findPage(pathname) {
   for (const section of NAV_SECTIONS) {
     const match = section.items.find((item) => item.to && pathname.startsWith(item.to))
-    if (match) return match.label
+    if (match) return { ...match, section: section.title }
   }
   return null
+}
+
+// Every page you can open, flattened: used by the command palette (Ctrl+K).
+export function allPages(isDev = import.meta.env.DEV) {
+  return getVisibleSections(isDev).flatMap((section) => section.items.filter((item) => item.to).map((item) => ({ ...item, section: section.title })))
 }

@@ -24,7 +24,7 @@ import { sortRows } from '../utils/sorting'
 
 const COLOR_SWATCHES = [
   { name: 'Primary 950', className: 'bg-primary-950', usage: 'Sidebar' },
-  { name: 'Primary 800', className: 'bg-primary-800', usage: 'Main buttons' },
+  { name: 'Primary 800', className: 'bg-primary-600', usage: 'Main buttons' },
   { name: 'Primary 50', className: 'bg-primary-50', usage: 'Tinted backgrounds' },
   { name: 'Secondary 600', className: 'bg-secondary-600', usage: 'AI features' },
   { name: 'Accent 500', className: 'bg-accent-500', usage: 'Active indicators' },

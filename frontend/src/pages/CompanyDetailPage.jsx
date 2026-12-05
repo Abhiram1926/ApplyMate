@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Briefcase, ExternalLink, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
+import { ArrowLeft, Briefcase, Building2, ExternalLink, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -50,7 +50,7 @@ export default function CompanyDetailPage() {
       <Link to="/companies" className="focus-ring mb-4 inline-flex items-center gap-1 rounded text-sm text-muted hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden="true" /> All companies
       </Link>
-      <PageHeader
+      <PageHeader icon={Building2}
         title={company.name}
         description={[company.industry, company.location].filter(Boolean).join(' · ') || undefined}
         actions={

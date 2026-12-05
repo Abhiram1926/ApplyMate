@@ -2,9 +2,9 @@ import { Loader2 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 
 const VARIANTS = {
-  primary: 'bg-primary-800 text-white shadow-sm hover:bg-primary-900',
+  primary: 'bg-primary-600 text-white shadow-sm shadow-primary-600/20 hover:bg-primary-700',
   secondary: 'bg-secondary-600 text-white shadow-sm hover:bg-secondary-700',
-  outline: 'border border-slate-300 bg-surface text-ink hover:bg-slate-50',
+  outline: 'border border-line bg-surface text-ink shadow-card hover:border-slate-300 hover:bg-slate-50',
   ghost: 'text-ink hover:bg-slate-100',
   danger: 'bg-red-600 text-white shadow-sm hover:bg-red-700',
   // for buttons placed on the dark brand gradient
@@ -43,7 +43,7 @@ export default function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'focus-ring inline-flex shrink-0 items-center justify-center rounded-lg font-medium transition-colors',
+        'focus-ring inline-flex shrink-0 items-center justify-center rounded-lg font-medium transition-all duration-150 active:scale-[0.98]',
         'disabled:cursor-not-allowed disabled:opacity-60',
         VARIANTS[variant],
         SIZES[size],

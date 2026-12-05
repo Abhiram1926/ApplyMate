@@ -142,3 +142,12 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Analyzer: "Prepare for this interview" card under every result → opens the new set
 - [x] Interview Prep page redesigned: readiness ring, level cards, sticky level tabs, search, topic + gap/bookmark filters, random question, answer feedback; responsive
 - [x] 4 backend + 6 frontend tests; live check with real Gemini: 51 questions in 13.5 s, ~11.7k tokens
+
+## Extra – Premium UI/UX redesign
+- [x] Design tokens: brand #5145CD / hover #4338B8, sidebar #171735, ink/muted/line colors, Plus Jakarta Sans headings, card/raised/overlay shadows, motion (fade, rise, pop, slide) with reduced-motion support, skeleton utility
+- [x] Shell: collapsible sidebar (remembered, tooltips when collapsed, user card), breadcrumb top bar, Ctrl+K page palette, notifications menu with real upcoming items, refreshed account menu
+- [x] Dashboard: greeting + date, 7 KPI cards (response-rate ring), area trend chart, application pipeline, recent applications table (job type), upcoming activities, quick actions, skeleton loading
+- [x] Applications: company filter, ?status= and ?new=1 links, company avatars, view action; Companies: card grid; Analytics: conversion cards + company breakdown
+- [x] Resumes, Calendar, Career Assistant, Settings (section nav), login layout, page header icons
+- [x] 119 frontend tests, build clean; visual check with headless Edge at 1440px / 1280px / 390px
+- [ ] Not built (no backend support): date-range filters, weekly calendar view, notification preferences, appearance settings
