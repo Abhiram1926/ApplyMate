@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
-import { Maximize2, MessageSquarePlus, Send, X } from 'lucide-react'
+import { Hand, Maximize2, MessageSquarePlus, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import BuddyCharacter from './BuddyCharacter'
 import FormattedText from '../ai/FormattedText'
 import Citations from '../ai/Citations'
@@ -9,6 +9,7 @@ import AgentActions from '../ai/AgentActions'
 import Button from '../common/Button'
 import Alert from '../common/Alert'
 import { useAuth } from '../../hooks/useAuth'
+import { useSpeechRecognition, useSpeechSynthesis } from '../../hooks/useVoice'
 import { getChatSession, sendChatMessage } from '../../services/aiService'
 import { getErrorMessage } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
@@ -21,9 +22,14 @@ import { cn } from '../../utils/cn'
 
   Buddy's moods: waves hello, follows the mouse with its eyes, thinks while the AI answers,
   smiles when it's done and dozes off after a minute without activity.
+
+  Voice (hooks/useVoice): Buddy reads its answers aloud (mouth moves while it talks; the
+  speaker button in the header mutes it) and listens when you press the microphone, then sends
+  what you said. Both use the browser's built-in speech features and hide when unsupported.
 */
 
 const SESSION_KEY = 'applymate.buddySession'
+const VOICE_KEY = 'applymate.buddyVoice'
 const GREETED_KEY = 'applymate.buddyGreeted'
 const SLEEP_AFTER_MS = 60_000
 
@@ -54,6 +60,14 @@ const write = (key, value) => {
     /* storage blocked: Buddy just forgets between reloads */
   }
 }
+function readVoicePreference() {
+  try {
+    return window.localStorage.getItem(VOICE_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 export default function Buddy() {
@@ -74,8 +88,13 @@ export default function Buddy() {
   const launcherRef = useRef(null)
   const inputRef = useRef(null)
   const endRef = useRef(null)
+  const panelRef = useRef(null)
   const lastActivity = useRef(Date.now())
   const moodTimer = useRef(null)
+  const [voiceOn, setVoiceOn] = useState(readVoicePreference)
+  const tts = useSpeechSynthesis()
+  const stt = useSpeechRecognition({ onFinal: (text) => send(text) })
+  const shownMood = stt.listening ? 'listening' : tts.speaking ? 'talking' : mood
 
   const firstName = user?.full_name?.split(' ')[0] ?? 'there'
   const suggestions = SUGGESTIONS.find((entry) => pathname.startsWith(entry.match))?.items ?? DEFAULT_SUGGESTIONS
@@ -179,6 +198,47 @@ export default function Buddy() {
     }
   }, [open])
 
+  /*
+    Scrolling inside Buddy must not scroll the page behind it.
+    - Mouse wheel / trackpad: if nothing inside the panel can scroll further in that direction,
+      the wheel event is cancelled instead of passing to the page (needs a non-passive listener).
+    - Phones: the panel covers most of the screen, so the page is locked while it is open.
+  */
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!open || !panel) return undefined
+    function canScroll(element, deltaY) {
+      for (let node = element; node && node !== panel.parentNode; node = node.parentElement) {
+        const style = window.getComputedStyle(node)
+        if (!/(auto|scroll)/.test(style.overflowY) || node.scrollHeight <= node.clientHeight) continue
+        if (deltaY < 0 && node.scrollTop > 0) return true
+        if (deltaY > 0 && Math.ceil(node.scrollTop + node.clientHeight) < node.scrollHeight) return true
+      }
+      return false
+    }
+    function onWheel(event) {
+      if (!canScroll(event.target, event.deltaY)) event.preventDefault()
+    }
+    panel.addEventListener('wheel', onWheel, { passive: false })
+
+    const smallScreen = window.matchMedia?.('(max-width: 639px)').matches
+    const previousOverflow = document.documentElement.style.overflow
+    if (smallScreen) document.documentElement.style.overflow = 'hidden'
+    return () => {
+      panel.removeEventListener('wheel', onWheel)
+      if (smallScreen) document.documentElement.style.overflow = previousOverflow
+    }
+  }, [open])
+
+  // Closing Buddy (or leaving the page) silences it and stops listening.
+  const { stop: stopSpeaking } = tts
+  const { stop: stopListening } = stt
+  useEffect(() => {
+    if (open) return
+    stopSpeaking()
+    stopListening()
+  }, [open, stopSpeaking, stopListening])
+
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
   }, [messages, sending, open])
@@ -194,7 +254,20 @@ export default function Buddy() {
     })
   }
 
+  function toggleVoice() {
+    setVoiceOn((value) => {
+      try {
+        window.localStorage.setItem(VOICE_KEY, value ? 'off' : 'on')
+      } catch {
+        /* not remembered: fine */
+      }
+      if (value) tts.stop()
+      return !value
+    })
+  }
+
   function newChat() {
+    tts.stop()
     setSessionId(null)
     write(SESSION_KEY, null)
     setMessages([])
@@ -207,6 +280,7 @@ export default function Buddy() {
     if (!message || sending) return
     setError('')
     setSending(true)
+    tts.stop()
     clearTimeout(moodTimer.current)
     setMood('thinking')
     const pending = { id: `pending-${Date.now()}`, role: 'user', content: message, pending: true }
@@ -218,6 +292,7 @@ export default function Buddy() {
       write(SESSION_KEY, response.session.id)
       setMessages((current) => [...current.filter((item) => item.id !== pending.id), response.user_message, response.assistant_message])
       flashMood('happy', 2200)
+      if (voiceOn) tts.speak(response.assistant_message.content)
     } catch (err) {
       setMessages((current) => current.filter((item) => item.id !== pending.id))
       setDraft(message)
@@ -242,21 +317,34 @@ export default function Buddy() {
     <>
       {open && (
         <section
+          ref={panelRef}
           role="dialog"
           aria-label="Buddy, your job search assistant"
           className="fixed inset-x-2 bottom-24 z-40 flex h-[min(36rem,calc(100dvh-8rem))] animate-pop flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-overlay sm:inset-x-auto sm:right-6 sm:w-[25rem]"
         >
           <header className="relative flex items-center gap-3 overflow-hidden bg-sidebar px-4 py-3 text-white">
             <div aria-hidden="true" className="absolute -right-10 -top-16 size-40 animate-drift rounded-full bg-primary-600/40 blur-2xl" />
-            <BuddyCharacter mood={mood} look={look} className="relative size-11 shrink-0" />
+            <BuddyCharacter mood={shownMood} look={look} className="relative size-11 shrink-0" />
             <div className="relative min-w-0 flex-1">
               <p className="font-display text-base font-bold leading-tight">Buddy</p>
               <p className="flex items-center gap-1.5 text-xs text-white/60">
                 <span className={cn('size-1.5 rounded-full', sending ? 'animate-pulse bg-amber-300' : 'bg-emerald-400')} aria-hidden="true" />
-                {sending ? 'Thinking…' : 'Your job search buddy'}
+                {stt.listening ? 'Listening…' : sending ? 'Thinking…' : tts.speaking ? 'Speaking…' : 'Your job search buddy'}
               </p>
             </div>
             <div className="relative flex items-center gap-0.5">
+              {tts.supported && (
+                <button
+                  type="button"
+                  onClick={toggleVoice}
+                  aria-pressed={voiceOn}
+                  aria-label={voiceOn ? 'Mute Buddy’s voice' : 'Turn on Buddy’s voice'}
+                  title={voiceOn ? 'Voice on: Buddy reads answers aloud' : 'Voice off'}
+                  className={cn('focus-ring grid size-8 place-items-center rounded-lg transition-colors hover:bg-white/10', voiceOn ? 'text-white' : 'text-white/45 hover:text-white')}
+                >
+                  {voiceOn ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+                </button>
+              )}
               <button type="button" onClick={newChat} aria-label="New conversation" title="New conversation" className="focus-ring grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white">
                 <MessageSquarePlus className="size-4" aria-hidden="true" />
               </button>
@@ -269,13 +357,13 @@ export default function Buddy() {
             </div>
           </header>
 
-          <div className="flex-1 space-y-3 overflow-y-auto bg-canvas/60 p-4" aria-live="polite">
+          <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-canvas/60 p-4" aria-live="polite">
             {messages.length === 0 && !sending ? (
               <div className="stagger flex flex-col items-center pt-2 text-center">
-                <BuddyCharacter mood={mood === 'idle' ? 'happy' : mood} look={look} className="size-24" />
+                <BuddyCharacter mood={shownMood === 'idle' ? 'happy' : shownMood} look={look} className="size-24" />
                 <h2 className="mt-2 font-display text-lg font-bold text-ink">Hi {firstName}! I&apos;m Buddy.</h2>
                 <p className="mt-1 max-w-xs text-sm text-muted">
-                  Ask me about your applications, resume, interviews or next steps. If I suggest a change, you confirm it first.
+                  Ask me about your applications, resume, interviews or next steps. {stt.supported ? 'Type or tap the microphone and talk to me. ' : ''}If I suggest a change, you confirm it first.
                 </p>
                 <div className="mt-4 flex w-full flex-col gap-2">
                   {suggestions.map((text) => (
@@ -308,6 +396,16 @@ export default function Buddy() {
                         <FormattedText text={message.content} />
                         <Citations citations={message.citations} />
                         <AgentActions actions={message.actions} onChange={updateAction} />
+                        {tts.supported && (
+                          <button
+                            type="button"
+                            onClick={() => (tts.speaking ? tts.stop() : tts.speak(message.content))}
+                            className="focus-ring mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-primary-50 hover:text-primary-700"
+                          >
+                            {tts.speaking ? <Square aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+                            {tts.speaking ? 'Stop' : 'Listen'}
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
@@ -327,13 +425,15 @@ export default function Buddy() {
 
           <form onSubmit={(event) => { event.preventDefault(); send(draft) }} className="space-y-2 border-t border-line bg-surface p-3">
             {error && <Alert>{error}</Alert>}
+            {stt.error && <p className="px-1 text-xs text-amber-800" role="status">{stt.error}</p>}
             <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-1.5 transition-colors focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-600/10">
               <label htmlFor="buddy-input" className="sr-only">Message Buddy</label>
               <textarea
                 id="buddy-input"
                 ref={inputRef}
                 rows={1}
-                value={draft}
+                value={stt.listening ? stt.transcript : draft}
+                readOnly={stt.listening}
                 maxLength={4000}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
@@ -342,9 +442,26 @@ export default function Buddy() {
                     send(draft)
                   }
                 }}
-                placeholder="Ask Buddy anything…"
-                className="block max-h-28 min-h-9 w-full resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-slate-400 focus:shadow-none"
+                placeholder={stt.listening ? 'Listening… speak now' : 'Ask Buddy anything…'}
+                className="block max-h-28 min-h-9 w-full resize-none overscroll-contain bg-transparent px-2 py-2 text-sm outline-none placeholder:text-slate-400 focus:shadow-none"
               />
+              {stt.supported && (
+                <button
+                  type="button"
+                  onClick={() => (stt.listening ? stt.stop() : (tts.stop(), stt.start()))}
+                  disabled={sending}
+                  aria-pressed={stt.listening}
+                  aria-label={stt.listening ? 'Stop listening' : 'Speak to Buddy'}
+                  title={stt.listening ? 'Stop listening' : 'Speak to Buddy (your browser turns speech into text)'}
+                  className={cn(
+                    'focus-ring relative grid size-9 shrink-0 place-items-center rounded-xl transition-colors disabled:opacity-50',
+                    stt.listening ? 'bg-red-500 text-white' : 'text-muted hover:bg-primary-50 hover:text-primary-700',
+                  )}
+                >
+                  {stt.listening && <span className="absolute inset-0 animate-ping rounded-xl bg-red-400/50" aria-hidden="true" />}
+                  <Mic className="relative" aria-hidden="true" />
+                </button>
+              )}
               <Button type="submit" size="icon" aria-label="Send message" loading={sending} disabled={!draft.trim()} className="size-9 rounded-xl">
                 {!sending && <Send className="size-4" aria-hidden="true" />}
               </Button>
@@ -359,7 +476,7 @@ export default function Buddy() {
           <button type="button" onClick={() => setGreeting(false)} aria-label="Dismiss" className="focus-ring absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-line bg-surface text-muted shadow-card hover:text-ink">
             <X className="size-3" aria-hidden="true" />
           </button>
-          <p className="font-semibold">Hi {firstName}! 👋</p>
+          <p className="flex items-center gap-1.5 font-semibold">Hi {firstName}! <Hand className="buddy-wave-hand text-amber-500" aria-hidden="true" /></p>
           <p className="mt-0.5 text-muted">I&apos;m Buddy. Ask me anything about your job search.</p>
         </div>
       )}
@@ -375,7 +492,7 @@ export default function Buddy() {
         className="focus-ring group fixed bottom-3 right-3 z-40 rounded-full sm:bottom-5 sm:right-5"
       >
         <span ref={buddyRef} className={cn('block size-[4.5rem] transition-transform duration-200 group-hover:scale-110 group-active:scale-95 sm:size-20', hop && 'buddy-hop')} onAnimationEnd={(event) => event.target === event.currentTarget && setHop(false)}>
-          <BuddyCharacter mood={mood} look={look} className="size-full drop-shadow-[0_10px_18px_rgb(81_69_205/0.35)]" />
+          <BuddyCharacter mood={shownMood} look={look} className="size-full drop-shadow-[0_10px_18px_rgb(81_69_205/0.35)]" />
         </span>
         {open && (
           <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-ink text-white shadow-raised" aria-hidden="true">

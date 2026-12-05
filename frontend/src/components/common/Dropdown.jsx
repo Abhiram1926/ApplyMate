@@ -190,7 +190,7 @@ export default function Dropdown({
           aria-label={rest['aria-label']}
           aria-labelledby={rest['aria-label'] ? undefined : rest.id}
           style={{ position: 'fixed', left: position.left, top: position.top, bottom: position.bottom, minWidth: position.width, maxHeight: position.maxHeight }}
-          className={cn('z-[70] max-w-[min(32rem,calc(100vw-1rem))] animate-pop overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-overlay', menuClassName)}
+          className={cn('z-[70] max-w-[min(32rem,calc(100vw-1rem))] animate-pop overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-1 shadow-overlay', menuClassName)}
         >
           {options.map((option, index) => {
             const isSelected = index === selectedIndex
