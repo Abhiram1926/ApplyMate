@@ -157,3 +157,6 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Click opens a compact chat using the Career Assistant API (applications, documents, agent tools; every proposed change still needs confirmation)
 - [x] Suggestions change with the current page; the conversation is kept for the browser session; link to the full Career Assistant
 - [x] Hidden on the Career Assistant page; Escape closes; respects reduced motion; tests in `Buddy.test.jsx`
+- [x] Voice (`hooks/useVoice.js`, browser Web Speech API, no API key): Buddy reads answers aloud with a moving mouth (mute toggle, remembered; "Listen" on each answer) and listens through the microphone, then sends what was said. Hidden where the browser lacks support; `Permissions-Policy` allows the microphone for this site only
+- [x] Scrolling inside Buddy (and dropdowns, Ctrl+K) never scrolls the page behind it
+- [x] Every icon is an SVG at 20 x 20 px: one global rule on `svg.lucide` in `index.css`

@@ -73,7 +73,7 @@ export default function CommandPalette({ open, onClose }) {
           />
           <kbd className="font-sans text-[11px] font-medium text-slate-400">Esc</kbd>
         </div>
-        <ul id="command-results" role="listbox" className="max-h-80 overflow-y-auto p-2">
+        <ul id="command-results" role="listbox" className="max-h-80 overflow-y-auto overscroll-contain p-2">
           {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">No page matches "{query}".</li>}
           {results.map((page, index) => (
             <li

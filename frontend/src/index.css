@@ -125,6 +125,17 @@
   & > *:nth-child(n+8) { animation-delay: 490ms; }
 }
 
+/*
+  ONE icon size everywhere: every Lucide icon is an inline SVG with the class "lucide",
+  rendered at exactly 20 x 20 px. This rule is deliberately outside @layer, so it wins over
+  any size-* utility left on an icon: one source of truth instead of 150 separate classes.
+*/
+svg.lucide {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
 /* ---------- Buddy, the animated assistant (components/buddy) ---------- */
 .buddy-body { transform-box: view-box; animation: buddy-bob 3.2s ease-in-out infinite; }
 .buddy-body-slow { animation-duration: 5s; }
@@ -135,6 +146,9 @@
 .buddy-wave { transform-box: view-box; animation: buddy-wave 0.9s ease-in-out 2; }
 .buddy-z { opacity: 0; animation: buddy-z 2.4s ease-out infinite; }
 .buddy-hop { animation: buddy-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.buddy-talk { transform-box: fill-box; transform-origin: center; animation: buddy-talk 0.32s ease-in-out infinite alternate; }
+.buddy-wave-ring { animation: buddy-ring 1.2s ease-out infinite; }
+.buddy-wave-hand { transform-origin: 70% 80%; animation: buddy-wave 0.9s ease-in-out 3; }
 
 @keyframes buddy-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
 @keyframes buddy-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.18 } 50% { transform: scaleX(0.82); opacity: 0.1 } }
@@ -142,6 +156,8 @@
 @keyframes buddy-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.45 } }
 @keyframes buddy-wave { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-28deg) } 75% { transform: rotate(14deg) } }
 @keyframes buddy-z { 0% { opacity: 0; transform: translate(0, 4px) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(6px, -10px) } }
+@keyframes buddy-talk { from { transform: scaleY(0.35) } to { transform: scaleY(1.25) } }
+@keyframes buddy-ring { 0% { opacity: 0 } 40% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes buddy-hop { 0% { transform: translateY(0) scale(1) } 30% { transform: translateY(-14px) scale(1.04, 0.96) } 60% { transform: translateY(0) scale(1.06, 0.94) } 100% { transform: none } }
 
 /* Loading placeholder with a soft moving highlight. Usage: <div className="skeleton h-4 w-32" /> */

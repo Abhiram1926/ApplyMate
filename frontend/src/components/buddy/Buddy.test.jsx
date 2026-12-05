@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
@@ -61,6 +61,70 @@ describe('Buddy', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('has no voice buttons when the browser cannot speak or listen', async () => {
+    renderAt('/dashboard')
+    await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+    expect(screen.queryByRole('button', { name: /speak to buddy/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /buddy.s voice/i })).not.toBeInTheDocument()
+  })
+
+  describe('with voice support', () => {
+    let spoken
+    let recognition
+    beforeEach(() => {
+      spoken = []
+      window.SpeechSynthesisUtterance = function Utterance(text) { this.text = text }
+      window.speechSynthesis = {
+        speak: vi.fn((utterance) => { spoken.push(utterance.text); utterance.onstart?.() }),
+        cancel: vi.fn(),
+        getVoices: () => [],
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }
+      window.SpeechRecognition = function FakeRecognition() {
+        recognition = this
+        this.start = vi.fn()
+        this.stop = vi.fn(() => this.onend?.())
+        this.abort = vi.fn()
+      }
+    })
+    afterEach(() => {
+      delete window.SpeechSynthesisUtterance
+      delete window.speechSynthesis
+      delete window.SpeechRecognition
+      window.localStorage.clear()
+    })
+
+    it('reads the answer aloud, without Markdown, and can be muted', async () => {
+      aiService.sendChatMessage.mockResolvedValue({ ...REPLY, assistant_message: { ...REPLY.assistant_message, content: '**Acme** needs a follow-up [S1].' } })
+      renderAt('/dashboard')
+      await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+      await userEvent.type(screen.getByLabelText('Message Buddy'), 'Hi{Enter}')
+      await screen.findByText(/needs a follow-up/)
+      expect(spoken).toEqual(['Acme needs a follow-up .'])
+
+      await userEvent.click(screen.getByRole('button', { name: /mute buddy.s voice/i }))
+      expect(window.localStorage.getItem('applymate.buddyVoice')).toBe('off')
+      expect(screen.getByRole('button', { name: /turn on buddy.s voice/i })).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('listens to the microphone and sends what was said', async () => {
+      aiService.sendChatMessage.mockResolvedValue(REPLY)
+      renderAt('/dashboard')
+      await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+      await userEvent.click(screen.getByRole('button', { name: /speak to buddy/i }))
+      expect(recognition.start).toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: /stop listening/i })).toHaveAttribute('aria-pressed', 'true')
+
+      act(() => {
+        recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Which applications need a follow-up?' }], { isFinal: true })] })
+        recognition.onend()
+      })
+      expect(await screen.findByText('Acme has had no reply for 10 days.')).toBeInTheDocument()
+      expect(aiService.sendChatMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'Which applications need a follow-up?' }))
+    })
   })
 
   it('stays out of the way on the full Career Assistant page', () => {

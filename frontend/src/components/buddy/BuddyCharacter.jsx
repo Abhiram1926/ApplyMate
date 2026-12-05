@@ -4,7 +4,7 @@ import { cn } from '../../utils/cn'
 /*
   Buddy, drawn in SVG so it stays sharp at any size and every part can move:
 
-    mood     idle | thinking | happy | sleeping | waving
+    mood     idle | thinking | happy | sleeping | waving | talking | listening
     look     { x, y } from -1 to 1: where the eyes point (the parent follows the mouse)
 
   Motion is all CSS (index.css: buddy-*), so reduced-motion users get a still Buddy.
@@ -14,6 +14,8 @@ export default function BuddyCharacter({ mood = 'idle', look = { x: 0, y: 0 }, c
   const eyesClosed = mood === 'sleeping'
   const happy = mood === 'happy' || mood === 'waving'
   const thinking = mood === 'thinking'
+  const talking = mood === 'talking'
+  const listening = mood === 'listening'
   const eyeX = thinking ? 3 : look.x * 4
   const eyeY = thinking ? -3 : look.y * 3
 
@@ -44,7 +46,7 @@ export default function BuddyCharacter({ mood = 'idle', look = { x: 0, y: 0 }, c
       <g className={cn('buddy-body', mood === 'sleeping' && 'buddy-body-slow')}>
         {/* antenna */}
         <line x1="60" y1="26" x2="60" y2="12" stroke="#7b6ff0" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="60" cy="10" r="6" fill={thinking ? '#f0abfc' : '#a5b4fc'} filter={`url(#${id}-glow)`} className={thinking ? 'buddy-antenna-busy' : 'buddy-antenna'} />
+        <circle cx="60" cy="10" r="6" fill={thinking || listening ? '#f0abfc' : '#a5b4fc'} filter={`url(#${id}-glow)`} className={thinking || listening ? 'buddy-antenna-busy' : 'buddy-antenna'} />
 
         {/* arms (behind the body) */}
         <rect x="8" y="62" width="16" height="30" rx="8" fill="#6355dc" transform="rotate(18 16 64)" />
@@ -74,14 +76,25 @@ export default function BuddyCharacter({ mood = 'idle', look = { x: 0, y: 0 }, c
             </g>
           ) : (
             <g className="buddy-blink" fill="#a5f3fc" filter={`url(#${id}-glow)`}>
-              <rect x="41" y="52" width="11" height="15" rx="5.5" />
-              <rect x="68" y="52" width="11" height="15" rx="5.5" />
+              {listening ? (
+                <>
+                  <circle cx="46.5" cy="59" r="7.5" />
+                  <circle cx="73.5" cy="59" r="7.5" />
+                </>
+              ) : (
+                <>
+                  <rect x="41" y="52" width="11" height="15" rx="5.5" />
+                  <rect x="68" y="52" width="11" height="15" rx="5.5" />
+                </>
+              )}
             </g>
           )}
         </g>
 
         {/* mouth */}
-        {happy ? (
+        {talking ? (
+          <ellipse cx="60" cy="72.5" rx="5" ry="3.5" fill="#a5f3fc" className="buddy-talk" />
+        ) : happy ? (
           <path d="M53 71 q7 6 14 0" stroke="#a5f3fc" strokeWidth="3" strokeLinecap="round" fill="none" />
         ) : thinking ? (
           <circle cx="62" cy="72" r="2.5" fill="#a5f3fc" />
@@ -93,6 +106,16 @@ export default function BuddyCharacter({ mood = 'idle', look = { x: 0, y: 0 }, c
         <circle cx="34" cy="86" r="5" fill="#f472b6" opacity="0.35" />
         <circle cx="86" cy="86" r="5" fill="#f472b6" opacity="0.35" />
       </g>
+
+      {/* listening: sound waves on both sides */}
+      {listening && (
+        <g stroke="#a78bfa" strokeWidth="3" strokeLinecap="round" fill="none">
+          <path d="M8 52 q-6 10 0 20" className="buddy-wave-ring" />
+          <path d="M1 46 q-9 16 0 32" className="buddy-wave-ring [animation-delay:0.3s]" />
+          <path d="M112 52 q6 10 0 20" className="buddy-wave-ring" />
+          <path d="M119 46 q9 16 0 32" className="buddy-wave-ring [animation-delay:0.3s]" />
+        </g>
+      )}
 
       {/* sleeping: little z's drifting up */}
       {eyesClosed && (
