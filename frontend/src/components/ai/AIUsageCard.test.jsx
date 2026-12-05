@@ -1,3 +1,4 @@
+import { chooseOption } from '../../test/testUtils'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
@@ -44,7 +45,7 @@ describe('AIUsageCard', () => {
     aiService.getAIUsage.mockResolvedValue({ ...USAGE, by_endpoint: [], recent_errors: [] })
     render(<AIUsageCard />)
     await screen.findByText('No AI calls in this period yet.')
-    await userEvent.selectOptions(screen.getByLabelText('Period'), '7')
+    await chooseOption(userEvent, screen.getByLabelText('Period'), '7')
     expect(aiService.getAIUsage).toHaveBeenLastCalledWith({ days: 7 })
   })
 

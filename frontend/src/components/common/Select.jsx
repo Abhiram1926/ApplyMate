@@ -1,22 +1,30 @@
-import FormField, { controlClasses } from './FormField'
-import { cn } from '../../utils/cn'
+import FormField from './FormField'
+import Dropdown from './Dropdown'
 
 /*
-  <Select label="Status" options={[{ value: 'applied', label: 'Applied' }]} placeholder="Choose…" />
-  We use the native <select>: keyboard, mobile pickers and screen readers work for free.
+  <Select label="Status" name="status" value={…} onChange={handleChange} options={[{ value: 'applied', label: 'Applied' }]} placeholder="Choose…" />
+
+  A labelled custom dropdown. onChange receives an event-like object ({ target: { name, value } })
+  so it plugs into useForm's handleChange exactly like a native <select> did.
+  placeholder becomes a real "empty" choice (value ''), as it was with the native select.
 */
-export default function Select({ id, label, hint, error, required, options, placeholder, className, ...rest }) {
+export default function Select({ id, label, hint, error, required, options, placeholder, name, value, onChange, className, disabled, ...rest }) {
+  const items = placeholder ? [{ value: '', label: placeholder }, ...options] : options
   return (
     <FormField id={id} label={label} hint={hint} error={error} required={required}>
       {(fieldProps) => (
-        <select {...fieldProps} {...rest} className={cn(controlClasses(error), 'h-10 pr-8', className)}>
-          {placeholder && <option value="">{placeholder}</option>}
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          {...fieldProps}
+          {...rest}
+          name={name}
+          value={value ?? ''}
+          options={items}
+          placeholder={placeholder}
+          disabled={disabled}
+          invalid={Boolean(error)}
+          className={className}
+          onChange={(next) => onChange?.({ target: { name, value: String(next), type: 'select-one' } })}
+        />
       )}
     </FormField>
   )

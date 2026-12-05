@@ -63,8 +63,17 @@ describe('Select', () => {
         onChange={handleChange}
       />,
     )
+    const trigger = screen.getByRole('combobox', { name: 'Status' })
+    expect(trigger).toHaveTextContent('Choose') // placeholder while nothing is chosen
+    await userEvent.click(trigger)
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose', 'Applied', 'Offer'])
-    await userEvent.selectOptions(screen.getByLabelText('Status'), 'offer')
-    expect(handleChange).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('option', { name: 'Offer' }))
+    expect(handleChange).toHaveBeenCalledWith({ target: { name: undefined, value: 'offer', type: 'select-one' } })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument() // menu closes after choosing
+
+    // Keyboard: open with ArrowDown, move, pick with Enter.
+    trigger.focus()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(handleChange).toHaveBeenLastCalledWith({ target: { name: undefined, value: 'applied', type: 'select-one' } })
   })
 })

@@ -63,7 +63,7 @@ describe('AIAnalyzerPage', () => {
 
   it('requires a job description before calling the AI', async () => {
     renderPage()
-    await screen.findByRole('option', { name: 'Main resume (default)' })
+    await screen.findByText('Main resume (default)')
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/paste a job description/i)
     expect(aiService.runAnalysis).not.toHaveBeenCalled()
@@ -72,7 +72,7 @@ describe('AIAnalyzerPage', () => {
   it('runs an analysis and explains the score', async () => {
     aiService.runAnalysis.mockResolvedValue(ANALYSIS)
     renderPage()
-    await screen.findByRole('option', { name: 'Main resume (default)' })
+    await screen.findByText('Main resume (default)')
     await userEvent.type(screen.getByLabelText(/job description/i), JD)
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
@@ -97,7 +97,7 @@ describe('AIAnalyzerPage', () => {
   it('shows API errors such as rate limits', async () => {
     aiService.runAnalysis.mockRejectedValue({ response: { status: 429, data: { error: { code: 'ai_rate_limited', message: 'The AI service is busy. Please wait a minute.' } } } })
     renderPage()
-    await screen.findByRole('option', { name: 'Main resume (default)' })
+    await screen.findByText('Main resume (default)')
     await userEvent.type(screen.getByLabelText(/job description/i), JD)
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('busy')

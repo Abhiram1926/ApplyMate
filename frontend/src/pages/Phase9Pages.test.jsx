@@ -84,7 +84,8 @@ describe('InterviewPrepPage', () => {
     aiService.getAnalysis.mockResolvedValue(PREP)
     renderWithProviders(<InterviewPrepPage />)
 
-    expect(await screen.findByLabelText(/build from this analysis/i)).toHaveValue('a1')
+    const picker = await screen.findByLabelText(/build from this analysis/i)
+    await waitFor(() => expect(picker).toHaveAttribute('data-value', 'a1'))
     await userEvent.click(screen.getByRole('button', { name: /generate 51 questions/i }))
     expect(aiService.createInterviewPrep).toHaveBeenCalledWith({ analysisId: 'a1', perLevel: 17, force: false })
     expect(await screen.findByRole('heading', { name: 'Frontend Developer' })).toBeInTheDocument()

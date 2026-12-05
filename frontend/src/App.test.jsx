@@ -6,6 +6,9 @@ import { getSystemHealth } from './services/healthService'
 import * as authService from './services/authService'
 import { TEST_USER } from './test/testUtils'
 
+// These tests boot the whole app (lazy-loaded pages), which is slow when the full suite runs in parallel.
+vi.setConfig({ testTimeout: 15000 })
+
 vi.mock('./services/healthService', () => ({ getSystemHealth: vi.fn() }))
 vi.mock('./services/authService')
 vi.mock('./services/dashboardService', () => ({

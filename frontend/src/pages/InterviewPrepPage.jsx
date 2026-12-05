@@ -15,6 +15,7 @@ import Alert from '../components/common/Alert'
 import Spinner from '../components/common/Spinner'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import Modal from '../components/common/Modal'
+import Dropdown from '../components/common/Dropdown'
 import AIStatusBanner from '../components/ai/AIStatusBanner'
 import TruthfulnessNotice from '../components/ai/TruthfulnessNotice'
 import { PREP_PER_LEVEL } from '../components/ai/InterviewPrepCTA'
@@ -211,18 +212,16 @@ function SetSwitcher({ sets, total, selectedId, onOpen, sources, onCreated }) {
   const [newOpen, setNewOpen] = useState(false)
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <label className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="hidden shrink-0 text-sm font-medium text-muted sm:block">Prep set</span>
-        <span className="sr-only sm:hidden">Prep set</span>
-        <select
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="hidden shrink-0 text-sm font-medium text-muted sm:block" aria-hidden="true">Prep set</span>
+        <Dropdown
           aria-label="Prep set"
           value={selectedId ?? ''}
-          onChange={(event) => onOpen(event.target.value)}
-          className="focus-ring h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface pl-3 pr-8 text-sm font-medium text-ink shadow-card hover:border-slate-300"
-        >
-          {sets.map((item) => <option key={item.id} value={item.id}>{prepTitle(item.title)} · {formatDate(item.created_at)}</option>)}
-        </select>
-      </label>
+          onChange={(next) => onOpen(String(next))}
+          options={sets.map((item) => ({ value: item.id, label: prepTitle(item.title), description: formatDate(item.created_at) }))}
+          className="font-medium"
+        />
+      </div>
       <div className="flex items-center gap-3">
         <span className="hidden text-xs text-muted md:block">{total} saved</span>
         <Button leftIcon={Sparkles} onClick={() => setNewOpen(true)} className="flex-1 sm:flex-none">New prep set</Button>
@@ -425,13 +424,9 @@ function PrepSet({ prep, onDeleted, onRegenerated }) {
               className="focus-ring h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-ink shadow-card placeholder:text-slate-400"
             />
           </label>
-          <label className="md:w-48">
-            <span className="sr-only">Topic</span>
-            <select value={topic} onChange={(event) => setTopic(event.target.value)} className="focus-ring h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink shadow-card">
-              <option value="">All topics</option>
-              {topics.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
+          <div className="md:w-52">
+            <Dropdown aria-label="Topic" value={topic} onChange={(next) => setTopic(String(next))} options={[{ value: '', label: 'All topics' }, ...topics.map((item) => ({ value: item, label: item }))]} />
+          </div>
           <Button size="md" variant="outline" leftIcon={Shuffle} onClick={randomQuestion} disabled={!filtered.length}>Random question</Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">

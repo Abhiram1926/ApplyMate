@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react'
 import { cn } from '../../utils/cn'
+import Dropdown from './Dropdown'
 
 // Search box used on list pages: icon, clear button, accessible label.
 export default function SearchInput({ value, onChange, label, placeholder, className }) {
@@ -23,18 +24,13 @@ export default function SearchInput({ value, onChange, label, placeholder, class
   )
 }
 
-// Native select styled to match the toolbar (keyboard + mobile pickers for free).
+// Toolbar dropdown (custom menu with a gap below the box; see Dropdown).
 export function FilterSelect({ label, value, onChange, options, allLabel, className }) {
+  const items = allLabel ? [{ value: '', label: allLabel }, ...options] : options
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className={cn('focus-ring h-10 min-w-0 rounded-lg border border-line bg-surface pl-3 pr-8 text-sm text-ink shadow-card transition-colors hover:border-slate-300', className)}
-    >
-      {allLabel && <option value="">{allLabel}</option>}
-      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
+    <div className={cn('min-w-0 sm:w-44', className)}>
+      <Dropdown aria-label={label} value={value} onChange={(next) => onChange(String(next))} options={items} />
+    </div>
   )
 }
 
