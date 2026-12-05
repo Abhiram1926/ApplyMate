@@ -151,3 +151,9 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Resumes, Calendar, Career Assistant, Settings (section nav), login layout, page header icons
 - [x] 119 frontend tests, build clean; visual check with headless Edge at 1440px / 1280px / 390px
 - [ ] Not built (no backend support): date-range filters, weekly calendar view, notification preferences, appearance settings
+
+## Extra – Buddy, the animated assistant
+- [x] Floating SVG character on every logged-in page (`components/buddy/`): bobs, blinks, eyes follow the mouse, waves hello once per session, hops now and then, thinks while the AI answers, smiles when done, dozes off after a minute idle
+- [x] Click opens a compact chat using the Career Assistant API (applications, documents, agent tools; every proposed change still needs confirmation)
+- [x] Suggestions change with the current page; the conversation is kept for the browser session; link to the full Career Assistant
+- [x] Hidden on the Career Assistant page; Escape closes; respects reduced motion; tests in `Buddy.test.jsx`
