@@ -7,6 +7,7 @@ import AppLayout from './layouts/AppLayout'
 import AuthLayout from './layouts/AuthLayout'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import WelcomePage from './pages/WelcomePage'
 
 /*
   CODE SPLITTING: lazy(() => import(...)) downloads a page's JavaScript only when the
@@ -46,6 +47,7 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route element={<GuestRoute />}>
+              <Route path="welcome" element={<WelcomePage />} />
               <Route element={<AuthLayout />}>
                 <Route path="login" element={<LoginPage />} />
                 <Route path="register" element={<RegisterPage />} />

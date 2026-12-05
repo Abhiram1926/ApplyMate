@@ -1,5 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { LogIn, UserPlus } from 'lucide-react'
 import Input from '../components/common/Input'
+import PasswordInput from '../components/common/PasswordInput'
 import Button from '../components/common/Button'
 import Alert from '../components/common/Alert'
 import { useAuth } from '../hooks/useAuth'
@@ -27,24 +29,31 @@ export default function LoginPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-      <p className="mt-1 text-sm text-muted">Log in to continue your job search.</p>
+      <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-primary-500 to-secondary-600 text-white shadow-lg shadow-primary-600/25">
+        <LogIn className="size-5" aria-hidden="true" />
+      </span>
+      <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-ink">Welcome back</h1>
+      <p className="mt-1 text-sm text-muted">Log in to pick up your job search where you left off.</p>
 
-      <form onSubmit={onSubmit} noValidate className="mt-8 space-y-4">
+      <form onSubmit={onSubmit} noValidate className="stagger mt-7 space-y-4">
         {form.formError && <Alert>{form.formError}</Alert>}
         <Input label="Email" name="email" type="email" autoComplete="email" value={form.values.email} onChange={form.handleChange} error={form.errors.email} required />
-        <Input label="Password" name="password" type="password" autoComplete="current-password" value={form.values.password} onChange={form.handleChange} error={form.errors.password} required />
-        <Button type="submit" className="w-full" loading={form.submitting}>
+        <PasswordInput label="Password" name="password" autoComplete="current-password" value={form.values.password} onChange={form.handleChange} error={form.errors.password} required />
+        <Button type="submit" className="h-11 w-full text-[15px]" loading={form.submitting}>
           Log in
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-muted">
-        New to ApplyMate?{' '}
-        <Link to="/register" className="focus-ring rounded font-medium text-primary-700 hover:text-primary-900">
-          Create an account
-        </Link>
-      </p>
+      <div className="my-6 flex items-center gap-3 text-xs text-muted">
+        <span className="h-px flex-1 bg-line" aria-hidden="true" /> New to ApplyMate? <span className="h-px flex-1 bg-line" aria-hidden="true" />
+      </div>
+      <Link
+        to="/register"
+        className="focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface text-[15px] font-medium text-ink shadow-card transition-all hover:border-primary-200 hover:bg-primary-50/50 hover:text-primary-800 active:scale-[0.98]"
+      >
+        <UserPlus className="size-4" aria-hidden="true" />
+        Create a free account
+      </Link>
     </>
   )
 }

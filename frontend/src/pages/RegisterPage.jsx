@@ -1,5 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
+import { UserPlus } from 'lucide-react'
 import Input from '../components/common/Input'
+import PasswordInput from '../components/common/PasswordInput'
 import Button from '../components/common/Button'
 import Alert from '../components/common/Alert'
 import { useAuth } from '../hooks/useAuth'
@@ -31,16 +33,19 @@ export default function RegisterPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+      <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-primary-500 to-secondary-600 text-white shadow-lg shadow-primary-600/25">
+        <UserPlus className="size-5" aria-hidden="true" />
+      </span>
+      <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-ink">Create your account</h1>
       <p className="mt-1 text-sm text-muted">Start organizing your job search in minutes.</p>
 
-      <form onSubmit={onSubmit} noValidate className="mt-8 space-y-4">
+      <form onSubmit={onSubmit} noValidate className="stagger mt-7 space-y-4">
         {form.formError && <Alert>{form.formError}</Alert>}
         <Input label="Full name" name="fullName" autoComplete="name" value={form.values.fullName} onChange={form.handleChange} error={form.errors.fullName} required />
         <Input label="Email" name="email" type="email" autoComplete="email" value={form.values.email} onChange={form.handleChange} error={form.errors.email} required />
-        <Input label="Password" name="password" type="password" autoComplete="new-password" hint="At least 8 characters, with a letter and a number." value={form.values.password} onChange={form.handleChange} error={form.errors.password} required />
-        <Input label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" value={form.values.confirmPassword} onChange={form.handleChange} error={form.errors.confirmPassword} required />
-        <Button type="submit" className="w-full" loading={form.submitting}>
+        <PasswordInput label="Password" name="password" autoComplete="new-password" hint="At least 8 characters, with a letter and a number." value={form.values.password} onChange={form.handleChange} error={form.errors.password} required />
+        <PasswordInput label="Confirm password" name="confirmPassword" autoComplete="new-password" value={form.values.confirmPassword} onChange={form.handleChange} error={form.errors.confirmPassword} required />
+        <Button type="submit" className="h-11 w-full text-[15px]" loading={form.submitting}>
           Create account
         </Button>
       </form>

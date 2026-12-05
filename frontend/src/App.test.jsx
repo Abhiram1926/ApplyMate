@@ -36,12 +36,37 @@ describe('App routing', () => {
     expect(window.location.pathname).toBe('/login')
   })
 
+  it('shows the welcome page to anonymous visitors of the site root, with a way to log in', async () => {
+    renderAppAt('/', { loggedIn: false })
+    expect(await screen.findByRole('heading', { level: 1, name: /welcome to applymate/i })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/welcome')
+
+    await userEvent.click(screen.getByRole('link', { name: /log in to applymate/i }))
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/login')
+  })
+
+  it('sends a logged-in user away from the welcome page', async () => {
+    renderAppAt('/welcome')
+    expect(await screen.findByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/i })).toBeInTheDocument()
+  })
+
+  it('shows and hides the password', async () => {
+    renderAppAt('/login', { loggedIn: false })
+    const password = await screen.findByLabelText(/^password/i)
+    expect(password).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
   it('logs in and returns to the page the user wanted', async () => {
     authService.login.mockResolvedValue({ access_token: 'new-token', user: TEST_USER })
     renderAppAt('/settings', { loggedIn: false })
 
     await userEvent.type(await screen.findByLabelText(/email/i), 'alice@example.com')
-    await userEvent.type(screen.getByLabelText(/password/i), 'secret123')
+    await userEvent.type(screen.getByLabelText(/^password/i), 'secret123')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
@@ -53,7 +78,7 @@ describe('App routing', () => {
     renderAppAt('/login', { loggedIn: false })
 
     await userEvent.type(await screen.findByLabelText(/email/i), 'alice@example.com')
-    await userEvent.type(screen.getByLabelText(/password/i), 'wrong1234')
+    await userEvent.type(screen.getByLabelText(/^password/i), 'wrong1234')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password')

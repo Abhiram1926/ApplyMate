@@ -12,7 +12,8 @@ function FullPageSpinner() {
 
 /*
   ProtectedRoute: only logged-in users may see the child routes.
-  Not logged in -> redirect to /login, remembering where they wanted to go (state.from),
+  Not logged in -> visitors opening the site root see the Welcome page; anyone who followed
+  a link to a specific page goes to /login, remembering where they wanted to go (state.from),
   so after logging in we can send them back there.
 
   NOTE: this is for user experience only. Real protection is on the backend:
@@ -23,7 +24,9 @@ export function ProtectedRoute() {
   const location = useLocation()
 
   if (status === 'loading') return <FullPageSpinner />
-  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location }} />
+  if (status === 'anonymous') {
+    return location.pathname === '/' ? <Navigate to="/welcome" replace /> : <Navigate to="/login" replace state={{ from: location }} />
+  }
   return <Outlet />
 }
 
