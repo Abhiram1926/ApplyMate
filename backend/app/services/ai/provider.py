@@ -155,12 +155,13 @@ def normalize(vector: list[float]) -> list[float]:
 
 
 class GeminiProvider:
-    def __init__(self, api_key: str, model_name: str, timeout_seconds: int, embedding_model: str = "gemini-embedding-001"):
+    def __init__(self, api_key: str, model_name: str, timeout_seconds: int, embedding_model: str = "gemini-embedding-001", fallback_model: str | None = None):
         from google import genai
         from google.genai import types
 
         self._types = types
         self.model_name = model_name
+        self.fallback_model = fallback_model if fallback_model and fallback_model != model_name else None
         self.embedding_model = embedding_model
         self._client = genai.Client(
             api_key=api_key,
@@ -178,10 +179,10 @@ class GeminiProvider:
         )
         # One retry: models occasionally return malformed JSON; a second attempt usually succeeds.
         for attempt in (1, 2):
-            response = self._call(contents=prompt, config=config, operation="generate_json")
+            response, model = self._call(contents=prompt, config=config, operation="generate_json")
             try:
                 data = schema.model_validate_json(response.text or "")
-                return AIResult(data=data, model=self.model_name, usage=self._usage(response))
+                return AIResult(data=data, model=model, usage=self._usage(response))
             except ValidationError:
                 logger.warning("Gemini returned JSON that failed validation (attempt %s)", attempt)
         raise AIInvalidResponseError()
@@ -190,11 +191,11 @@ class GeminiProvider:
         types = self._types
         contents = [types.Content(role=turn.role, parts=[types.Part(text=turn.text)]) for turn in turns]
         config = types.GenerateContentConfig(system_instruction=system, temperature=temperature, max_output_tokens=1500)
-        response = self._call(contents=contents, config=config, operation="generate_text")
+        response, model = self._call(contents=contents, config=config, operation="generate_text")
         text = (response.text or "").strip()
         if not text:
             raise AIInvalidResponseError()
-        return AIResult(data=text, model=self.model_name, usage=self._usage(response))
+        return AIResult(data=text, model=model, usage=self._usage(response))
 
     def embed(self, texts: list[str], *, task_type: str) -> list[list[float]]:
         """One normalised 768-number vector per text.
@@ -238,7 +239,9 @@ class GeminiProvider:
             config.tool_config = types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode=mode))
             config.automatic_function_calling = types.AutomaticFunctionCallingConfig(disable=True)
 
-        response = self._call(contents=[self._content(turn) for turn in turns], config=config, operation="generate_with_tools")
+        # No backup model here: the history carries this model's own "thought signatures", which
+        # another model may reject half-way through a conversation.
+        response, _ = self._call(contents=[self._content(turn) for turn in turns], config=config, operation="generate_with_tools", allow_fallback=False)
         candidate = (response.candidates or [None])[0]
         content = getattr(candidate, "content", None)
         calls = [
@@ -266,8 +269,22 @@ class GeminiProvider:
 
     # ---------- internals ----------
 
-    def _call(self, *, contents, config, operation: str):
-        return self._guard(lambda: self._client.models.generate_content(model=self.model_name, contents=contents, config=config), operation=operation)
+    def _call(self, *, contents, config, operation: str, allow_fallback: bool = True) -> tuple[Any, str]:
+        """Returns (response, the model that answered).
+
+        When the main model is overloaded even after the retries (Google 5xx), the same request
+        goes once to the backup model: it runs on separate capacity, so it usually answers."""
+
+        def ask(model: str):
+            return self._guard(lambda: self._client.models.generate_content(model=model, contents=contents, config=config), operation=operation, model=model)
+
+        try:
+            return ask(self.model_name), self.model_name
+        except AIUnavailableError as exc:
+            if not (allow_fallback and self.fallback_model and getattr(exc, "overloaded", False)):
+                raise
+            logger.warning("Gemini %s overloaded on %s, using backup model %s", self.model_name, operation, self.fallback_model)
+            return ask(self.fallback_model), self.fallback_model
 
     def _guard(self, request, *, operation: str, model: str | None = None, items: int | None = None):
         """Run one SDK request, measure it (monitoring) and translate every failure into our friendly AI errors.
@@ -293,6 +310,7 @@ class GeminiProvider:
                     logger.warning("Gemini %s on %s, retrying in %.1fs (attempt %s)", code, operation, delay, attempt + 1)
                     time.sleep(delay)
                     continue
+                error.overloaded = code in RETRYABLE_STATUS_CODES  # lets _call switch to the backup model
                 raise error from exc
             except Exception as exc:  # network problems, timeouts
                 error = AITimeoutError() if "timeout" in type(exc).__name__.lower() else AIUnavailableError()
@@ -334,8 +352,8 @@ def translate_api_error(exc) -> Exception:
 
 
 @lru_cache
-def _cached_provider(api_key: str, model: str, timeout: int, embedding_model: str) -> GeminiProvider:
-    return GeminiProvider(api_key, model, timeout, embedding_model)
+def _cached_provider(api_key: str, model: str, timeout: int, embedding_model: str, fallback_model: str | None = None) -> GeminiProvider:
+    return GeminiProvider(api_key, model, timeout, embedding_model, fallback_model)
 
 
 def get_ai_provider() -> AIProvider:
@@ -347,7 +365,9 @@ def get_ai_provider() -> AIProvider:
         )
     if not settings.GEMINI_API_KEY:
         raise AINotConfiguredError()
-    return _cached_provider(settings.GEMINI_API_KEY, settings.GEMINI_MODEL, settings.GEMINI_TIMEOUT_SECONDS, settings.GEMINI_EMBEDDING_MODEL)
+    return _cached_provider(
+        settings.GEMINI_API_KEY, settings.GEMINI_MODEL, settings.GEMINI_TIMEOUT_SECONDS, settings.GEMINI_EMBEDDING_MODEL, settings.GEMINI_FALLBACK_MODEL
+    )
 
 
 def get_optional_ai_provider() -> AIProvider | None:

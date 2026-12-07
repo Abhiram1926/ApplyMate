@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # --- Gemini AI ---
     GEMINI_API_KEY: str | None = None
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    # Backup model, used only when GEMINI_MODEL is overloaded (Google 500/502/503/504) after our retries.
+    # A different model runs on separate capacity, so it usually answers. Empty = no backup.
+    GEMINI_FALLBACK_MODEL: str | None = "gemini-3.5-flash"
     GEMINI_TIMEOUT_SECONDS: int = 60
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     AI_MAX_INPUT_CHARS: int = 24000  # cap on resume/JD text sent to the model (cost + token control)

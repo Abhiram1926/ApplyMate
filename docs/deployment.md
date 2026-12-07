@@ -195,6 +195,7 @@ What to watch:
 | `CORS_ORIGINS` | backend | yes | The exact frontend origin(s); `localhost` is rejected in production |
 | `GEMINI_API_KEY` | backend | no | AI features are disabled when empty |
 | `GEMINI_MODEL` / `GEMINI_EMBEDDING_MODEL` | backend | no | `gemini-3.5-flash-lite` / `gemini-embedding-001`. Changing the embedding model requires a reindex |
+| `GEMINI_FALLBACK_MODEL` | backend | no | `gemini-3.5-flash`. Used only when `GEMINI_MODEL` is still overloaded (Google 5xx) after the retries; empty = no backup. Not used by the chat (its history is model-specific) |
 | `AI_DAILY_TOKEN_LIMIT_PER_USER` | backend | no | Default 300,000 (200,000 in `render.yaml`); `0` means unlimited |
 | `AI_RATE_LIMIT_PER_MINUTE`, `AUTH_RATE_LIMIT_PER_MINUTE` | backend | no | Per user / per IP |
 | `LOG_FORMAT`, `LOG_LEVEL` | backend | no | `json` in production, `text` locally |

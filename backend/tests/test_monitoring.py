@@ -282,3 +282,51 @@ def test_retries_give_up_and_permanent_errors_are_not_retried(monkeypatch):
     with pytest.raises(AIRateLimitedError):
         gemini._guard(always(429), operation="generate_text")  # quota: retrying can't help
     assert sleeps == []
+
+
+def _gemini_with_fake_client(monkeypatch, fail_models, *, fallback="gemini-backup"):
+    """A GeminiProvider whose client returns 503 for every model in fail_models."""
+    from app.services.ai import provider as provider_module
+
+    monkeypatch.setattr(provider_module.time, "sleep", lambda seconds: None)
+    calls = []
+
+    def generate_content(*, model, contents, config):
+        calls.append(model)
+        if model in fail_models:
+            raise _api_error(503)
+        return SimpleNamespace(text='{"ok": true}', usage_metadata=None)
+
+    gemini = GeminiProvider.__new__(GeminiProvider)
+    gemini.model_name = "gemini-main"
+    gemini.fallback_model = fallback
+    gemini._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    return gemini, calls
+
+
+def test_overloaded_model_falls_back_to_the_backup_model(monkeypatch):
+    from app.services.ai import provider as provider_module
+
+    gemini, calls = _gemini_with_fake_client(monkeypatch, {"gemini-main"})
+    bucket = monitoring.start_collecting()
+    response, model = gemini._call(contents="hi", config=None, operation="generate_json")
+    assert model == "gemini-backup" and response.text
+    assert calls == ["gemini-main"] * (len(provider_module.RETRY_DELAYS_SECONDS) + 1) + ["gemini-backup"]
+    assert [event["model"] for event in bucket][-1] == "gemini-backup"  # monitoring shows which model answered
+
+
+def test_no_backup_for_chat_tools_or_permanent_errors(monkeypatch):
+    gemini, calls = _gemini_with_fake_client(monkeypatch, {"gemini-main"})
+    monitoring.start_collecting()
+    with pytest.raises(AIUnavailableError):
+        gemini._call(contents="hi", config=None, operation="generate_with_tools", allow_fallback=False)
+    assert "gemini-backup" not in calls
+
+    gemini, calls = _gemini_with_fake_client(monkeypatch, {"gemini-main", "gemini-backup"})
+    with pytest.raises(AIUnavailableError):  # both overloaded: the friendly error, as before
+        gemini._call(contents="hi", config=None, operation="generate_json")
+
+    gemini, calls = _gemini_with_fake_client(monkeypatch, set())
+    gemini._client.models.generate_content = lambda **_: (_ for _ in ()).throw(_api_error(404))
+    with pytest.raises(AIUnavailableError):  # a wrong model name is not "overloaded": no backup
+        gemini._call(contents="hi", config=None, operation="generate_json")
