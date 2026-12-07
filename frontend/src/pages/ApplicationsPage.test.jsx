@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
@@ -83,6 +83,44 @@ describe('ApplicationsPage', () => {
     expect(applicationsService.updateApplicationStatus).toHaveBeenCalledWith('a1', 'interview')
     const interviewColumn = screen.getByRole('region', { name: 'Interview column' })
     expect(within(interviewColumn).getByText('React Developer')).toBeInTheDocument()
+  })
+
+  it('drags a card to another column and announces the move', async () => {
+    applicationsService.listApplications.mockResolvedValue(page([APP]))
+    applicationsService.updateApplicationStatus.mockResolvedValue({ ...APP, status: 'offer' })
+    renderPage()
+    await screen.findByText('React Developer')
+    await userEvent.click(screen.getByRole('button', { name: /board/i }))
+    const offerColumn = await screen.findByRole('region', { name: 'Offer column' })
+    // jsdom can't do layout: tell it the pointer is over the Offer column.
+    document.elementFromPoint = () => offerColumn
+    const card = within(screen.getByRole('region', { name: 'Applied column' })).getByText('React Developer').closest('li')
+
+    fireEvent.pointerDown(card, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 60, clientY: 30 })
+    expect(within(offerColumn).getByText('Drop here')).toBeInTheDocument()
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 60, clientY: 30 })
+
+    expect(applicationsService.updateApplicationStatus).toHaveBeenCalledWith('a1', 'offer')
+    expect(within(offerColumn).getByText('React Developer')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Moved React Developer at Acme to Offer.')
+    delete document.elementFromPoint
+  })
+
+  it('Escape cancels a drag', async () => {
+    applicationsService.listApplications.mockResolvedValue(page([APP]))
+    renderPage()
+    await screen.findByText('React Developer')
+    await userEvent.click(screen.getByRole('button', { name: /board/i }))
+    const offerColumn = await screen.findByRole('region', { name: 'Offer column' })
+    document.elementFromPoint = () => offerColumn
+    const card = within(screen.getByRole('region', { name: 'Applied column' })).getByText('React Developer').closest('li')
+    fireEvent.pointerDown(card, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 60, clientY: 30 })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 60, clientY: 30 })
+    expect(applicationsService.updateApplicationStatus).not.toHaveBeenCalled()
+    delete document.elementFromPoint
   })
 
   it('reverts the board move if the API fails', async () => {
