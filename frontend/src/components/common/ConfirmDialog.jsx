@@ -11,7 +11,8 @@ import { getErrorMessage } from '../../utils/apiError'
     <ConfirmDialog open={...} onClose={...} title="Delete application?"
       description="This cannot be undone." confirmLabel="Delete" onConfirm={() => deleteApplication(id)} />
 */
-export default function ConfirmDialog({ open, onClose, title, description, confirmLabel = 'Delete', tone = 'danger', onConfirm }) {
+// confirmDisabled: show the dialog only to explain why the action isn't possible yet.
+export default function ConfirmDialog({ open, onClose, title, description, confirmLabel = 'Delete', tone = 'danger', onConfirm, confirmDisabled = false }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -43,7 +44,7 @@ export default function ConfirmDialog({ open, onClose, title, description, confi
       footer={
         <>
           <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={confirm} loading={busy}>{confirmLabel}</Button>
+          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={confirm} loading={busy} disabled={confirmDisabled}>{confirmLabel}</Button>
         </>
       }
     >

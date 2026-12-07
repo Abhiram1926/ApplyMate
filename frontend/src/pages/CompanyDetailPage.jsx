@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Briefcase, Building2, ExternalLink, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
+import { ArrowLeft, Briefcase, Building2, ExternalLink, Mail, Pencil, Phone, Plus, Trash2, UserRound } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -91,7 +91,10 @@ export default function CompanyDetailPage() {
                   )}
                 </>
               ) : (
-                <p className="text-muted">No recruiter details yet.</p>
+                <div className="flex flex-col items-start gap-3">
+                  <p className="text-muted">Save the recruiter's name, email or phone here, so they are at hand before every round.</p>
+                  <Button variant="outline" size="sm" leftIcon={UserRound} onClick={() => setEditOpen(true)}>Add recruiter</Button>
+                </div>
               )}
             </CardBody>
           </Card>
@@ -100,13 +103,23 @@ export default function CompanyDetailPage() {
             <CardBody>
               <dl className="space-y-4">
                 <DetailItem label="Website">
-                  {company.website && (
-                    <a href={company.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-700 hover:text-primary-900">
-                      {company.website.replace(/^https?:\/\//, '')} <ExternalLink className="size-3.5" aria-hidden="true" />
+                  {company.website ? (
+                    <a href={company.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-all text-primary-700 hover:text-primary-900">
+                      {company.website.replace(/^https?:\/\//, '')} <ExternalLink aria-hidden="true" />
                     </a>
+                  ) : (
+                    <AddLink label="Add website" onClick={() => setEditOpen(true)} />
                   )}
                 </DetailItem>
-                <DetailItem label="Notes">{company.notes && <span className="whitespace-pre-wrap">{company.notes}</span>}</DetailItem>
+                {(company.industry || company.location) && (
+                  <>
+                    {company.industry && <DetailItem label="Industry">{company.industry}</DetailItem>}
+                    {company.location && <DetailItem label="Location">{company.location}</DetailItem>}
+                  </>
+                )}
+                <DetailItem label="Notes">
+                  {company.notes ? <span className="whitespace-pre-wrap">{company.notes}</span> : <AddLink label="Add notes (interview rounds, referral, salary range…)" onClick={() => setEditOpen(true)} />}
+                </DetailItem>
               </dl>
             </CardBody>
           </Card>
@@ -125,8 +138,13 @@ export default function CompanyDetailPage() {
       <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        title={`Delete ${company.name}?`}
-        description="Companies that still have applications can't be deleted."
+        title={company.application_count ? `${company.name} can't be deleted yet` : `Delete ${company.name}?`}
+        description={
+          company.application_count
+            ? `It still has ${company.application_count} ${company.application_count === 1 ? 'application' : 'applications'}. Delete those first (or move them to another company), then delete the company.`
+            : 'This removes the company and its recruiter details. This cannot be undone.'
+        }
+        confirmDisabled={company.application_count > 0}
         onConfirm={async () => {
           await deleteCompany(company.id)
           showToast({ title: 'Company deleted' })
@@ -134,5 +152,13 @@ export default function CompanyDetailPage() {
         }}
       />
     </>
+  )
+}
+
+function AddLink({ label, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="focus-ring inline-flex items-center gap-1 rounded text-sm font-medium text-primary-700 hover:text-primary-900">
+      <Plus aria-hidden="true" /> {label}
+    </button>
   )
 }
