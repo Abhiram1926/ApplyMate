@@ -160,3 +160,11 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] Voice (`hooks/useVoice.js`, browser Web Speech API, no API key): Buddy reads answers aloud with a moving mouth (mute toggle, remembered; "Listen" on each answer) and listens through the microphone, then sends what was said. Hidden where the browser lacks support; `Permissions-Policy` allows the microphone for this site only
 - [x] Scrolling inside Buddy (and dropdowns, Ctrl+K) never scrolls the page behind it
 - [x] Every icon is an SVG at 20 x 20 px: one global rule on `svg.lucide` in `index.css`
+
+## Extra – Docker and Postman
+- [x] `backend/Dockerfile` (python:3.13-slim, non-root user, cached dependency layer, healthcheck, migrations on start) and `frontend/Dockerfile` (multi-stage Node build → nginx with SPA fallback and security headers)
+- [x] `docker-compose.yml`: PostgreSQL 17 + pgvector, API and web, healthcheck-ordered start, data volume; `docker compose up --build` runs everything (docs/docker.md)
+- [x] Postman collection generated from OpenAPI (`backend/scripts/build_postman_collection.py`): 63 endpoints in 11 folders + a 14-step Quick start with tests that cleans up after itself (postman/README.md)
+- [x] `tests/test_postman_collection.py`: collection up to date, every endpoint present, Quick start replayed end to end
+- [x] CI `docker` job: builds the images, starts the stack, runs the Postman Quick start with Newman against the containers
+- [x] Company page: add-recruiter / website / notes shortcuts, delete rules explained up front, industry and location, frontend tests

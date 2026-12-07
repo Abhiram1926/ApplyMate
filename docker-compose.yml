@@ -1,0 +1,60 @@
+# Run the whole of ApplyMate locally with one command:
+#
+#   docker compose up --build
+#
+#   web app   http://localhost:8080
+#   API       http://localhost:8000/api/v1   (interactive docs: http://localhost:8000/docs)
+#   database  localhost:5433  (user/password/db: applymate)
+#
+# AI features need a Gemini key: put GEMINI_API_KEY=... in a `.env` file next to this one
+# (git-ignored). Without it everything else works and the AI pages say AI is not configured.
+#
+# This is for local development and demos. Production stays on Vercel + Neon (docs/deployment.md).
+
+name: applymate
+
+services:
+  db:
+    image: pgvector/pgvector:pg17        # PostgreSQL 17 with the pgvector extension (same as CI)
+    environment:
+      POSTGRES_USER: applymate
+      POSTGRES_PASSWORD: applymate
+      POSTGRES_DB: applymate
+    ports:
+      - "5433:5432"                      # 5433 on your PC, so it doesn't clash with a local PostgreSQL
+    volumes:
+      - db-data:/var/lib/postgresql/data # data survives `docker compose down` (remove with -v)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U applymate -d applymate"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy      # wait until PostgreSQL accepts connections
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://applymate:applymate@db:5432/applymate   # "db" = the service above
+      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-docker-only-secret-change-me}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DB_CONNECT_TIMEOUT: "10"
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8000/api/v1   # the browser on your PC calls the API here
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  db-data:

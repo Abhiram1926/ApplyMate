@@ -54,3 +54,25 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --omit=dev
+
+  # Builds both Docker images, starts the whole stack (PostgreSQL + API + web) and runs the
+  # Postman "Quick start" flow against the containers: proves docker-compose.yml really works.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the stack (waits until every container is healthy)
+        run: docker compose up --build --detach --wait --wait-timeout 240
+      - name: API and web app answer
+        run: |
+          curl --fail --silent --show-error http://localhost:8000/api/v1/health
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/applications   # SPA fallback
+      - name: Postman Quick start against the containers
+        run: npx --yes newman@6.2.1 run postman/ApplyMate.postman_collection.json --folder "Quick start (run me)"
+      - name: Container logs (only when something failed)
+        if: failure()
+        run: docker compose logs
+      - name: Stop and remove the stack
+        if: always()
+        run: docker compose down --volumes

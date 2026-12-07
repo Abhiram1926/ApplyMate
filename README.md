@@ -29,7 +29,9 @@
 | AI | Google Gemini via the official `google-genai` SDK (structured JSON output) |
 | PDF | PyMuPDF |
 | Tests | Pytest (real PostgreSQL, isolated schema), Vitest + React Testing Library |
-| Deploy (prepared) | Render (API + DB, `render.yaml`), Vercel (frontend, `vercel.json`), GitHub Actions CI |
+| Deploy | Vercel (frontend + API), Neon PostgreSQL with pgvector, GitHub Actions CI |
+| Containers | Docker (multi-stage images), Docker Compose (PostgreSQL + API + web) |
+| API testing | Postman collection (63 endpoints + scripted end-to-end flow), Newman in CI |
 
 ## Project structure
 
@@ -41,12 +43,32 @@ ApplyMate/
 │   ├── app/{api/v1/endpoints,core,database,models,schemas,services,utils}
 │   ├── alembic/       database migrations
 │   └── tests/         pytest suite
+├── postman/           Postman collection + environment (generated from OpenAPI)
 ├── docs/              architecture, schema, API, security, deployment, learning notes
+├── docker-compose.yml PostgreSQL + API + web in containers
 ├── render.yaml        backend + database blueprint
 └── .github/workflows/ci.yml
 ```
 
-## Run locally
+## Run with Docker (quickest)
+
+**Prerequisite:** [Docker Desktop](https://www.docker.com/products/docker-desktop/). No Python, Node or PostgreSQL needed.
+
+```bash
+docker compose up --build        # first run builds the images (a few minutes)
+```
+
+| | URL |
+|---|---|
+| Web app | http://localhost:8080 |
+| API + interactive docs | http://localhost:8000/docs |
+| PostgreSQL (pgvector) | `localhost:5433`, user / password / database `applymate` |
+
+The API container applies the database migrations on start. For AI features, create a `.env` file next to
+`docker-compose.yml` with `GEMINI_API_KEY=...` (it is git-ignored). Stop with `Ctrl+C`; `docker compose down -v`
+also deletes the database volume. How it is built: [docs/docker.md](docs/docker.md).
+
+## Run locally (without Docker)
 
 **Prerequisites:** Node.js 20+, Python 3.12+, PostgreSQL 16+ on `localhost:5432`.
 
@@ -80,7 +102,15 @@ cd backend  && .venv\Scripts\python -m pytest -q     # 172 tests (uses a separat
 cd frontend && npm test                               # 94 tests
 ```
 
+## API testing with Postman
+
+Import [`postman/ApplyMate.postman_collection.json`](postman/) into Postman and run the **Quick start (run me)**
+folder: it registers a throwaway account, logs in (the token is saved automatically), creates an application,
+moves it to Interview, checks the company page and the dashboard, then deletes everything again, with a test on
+every step. All 63 endpoints are in the other folders. Details: [postman/README.md](postman/README.md).
+
 ## Documentation
+- [Docker setup](docs/docker.md): images, compose services, how they talk to each other
 - [Architecture](docs/architecture.md): layers, request lifecycle, AI layer
 - [Database schema](docs/database-schema.md): ER diagram, constraints, indexes
 - [API documentation](docs/api-documentation.md): every endpoint (also live at `/docs`)
