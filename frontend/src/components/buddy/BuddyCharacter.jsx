@@ -48,9 +48,11 @@ export default function BuddyCharacter({ mood = 'idle', look = { x: 0, y: 0 }, c
         <line x1="60" y1="26" x2="60" y2="12" stroke="#7b6ff0" strokeWidth="4" strokeLinecap="round" />
         <circle cx="60" cy="10" r="6" fill={thinking || listening ? '#f0abfc' : '#a5b4fc'} filter={`url(#${id}-glow)`} className={thinking || listening ? 'buddy-antenna-busy' : 'buddy-antenna'} />
 
-        {/* arms (behind the body) */}
-        <rect x="8" y="62" width="16" height="30" rx="8" fill="#6355dc" transform="rotate(18 16 64)" />
-        <g className={cn(mood === 'waving' && 'buddy-wave')} style={{ transformOrigin: '102px 66px' }}>
+        {/* arms (behind the body). Waving: both arms swing up from the shoulders and wave, mirrored. */}
+        <g className={cn(mood === 'waving' && 'buddy-wave-left')} style={{ transformOrigin: '18px 66px' }}>
+          <rect x="8" y="62" width="16" height="30" rx="8" fill="#6355dc" transform="rotate(18 16 64)" />
+        </g>
+        <g className={cn(mood === 'waving' && 'buddy-wave-right')} style={{ transformOrigin: '102px 66px' }}>
           <rect x="96" y="62" width="16" height="30" rx="8" fill="#6d4be6" transform="rotate(-18 104 64)" />
         </g>
 

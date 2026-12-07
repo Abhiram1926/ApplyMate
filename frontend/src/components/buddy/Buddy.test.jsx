@@ -187,6 +187,35 @@ describe('Buddy', () => {
     })
   })
 
+  it('shows past conversations and continues one', async () => {
+    aiService.listChatSessions.mockResolvedValue([
+      { id: 's2', title: 'STAR answer practice', created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:30:00Z' },
+      { id: 's1', title: 'Resume tips for React roles', created_at: '2026-12-01T09:00:00Z', updated_at: '2026-12-01T09:30:00Z' },
+    ])
+    aiService.getChatSession.mockResolvedValue({ id: 's1', title: 'Resume tips for React roles', messages: [
+      { id: 'm1', role: 'user', content: 'How do I tailor my resume?' },
+      { id: 'm2', role: 'assistant', content: 'Lead with the React work you did.', citations: [], actions: [] },
+    ] })
+    aiService.sendChatMessage.mockResolvedValue(REPLY)
+    renderAt('/dashboard')
+    await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Past conversations' }))
+    const list = await screen.findByRole('list', { name: 'Past conversations' })
+    expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      expect.stringContaining('STAR answer practice'),
+      expect.stringContaining('Resume tips for React roles'),
+    ])
+
+    await userEvent.click(within(list).getByRole('button', { name: /Resume tips for React roles/ }))
+    expect(await screen.findByText('Lead with the React work you did.')).toBeInTheDocument()
+    expect(window.sessionStorage.getItem('applymate.buddySession')).toBe('s1')
+
+    // A new message continues THAT conversation.
+    await userEvent.type(screen.getByLabelText('Message Buddy'), 'And for backend roles?{Enter}')
+    expect(aiService.sendChatMessage).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's1' }))
+  })
+
   it('stays out of the way on the full Career Assistant page', () => {
     renderAt('/ai/assistant')
     expect(screen.queryByRole('button', { name: /open buddy/i })).not.toBeInTheDocument()

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Briefcase, FileText, Volume2, Wrench } from 'lucide-react'
+import { Briefcase, FileSearch, FileText, Volume2 } from 'lucide-react'
 import { citationHref } from '../ai/Citations'
 import { isProposal } from '../ai/AgentActions'
 import { cn } from '../../utils/cn'
@@ -8,7 +8,7 @@ import { cn } from '../../utils/cn'
 /*
   One slim row under each Buddy answer instead of stacked blocks inside the bubble:
 
-    [ Listen ]  [ 3 sources ]  [ 1 step ]   (a highlighted pill = its list is open)
+    [ Listen ]  [ 3 sources ]  [ Looked up 1 thing ]   (a highlighted pill = its list is open)
 
   Sources and tool steps open as a compact list only when asked for. Proposed changes
   (which need Confirm / Cancel) are NOT here: they stay inside the bubble, where they can't be missed.
@@ -55,12 +55,13 @@ export default function BuddyMessageFooter({ message, canSpeak, speaking, onSpea
           <button
             type="button"
             onClick={() => toggle('tools')}
+            title="What Buddy checked in your own data before answering" 
             aria-expanded={open === 'tools'}
             aria-controls={panelId}
             className={cn(pill, open === 'tools' ? 'border-primary-200 bg-primary-50 text-primary-700' : 'border-line bg-surface text-muted hover:text-ink')}
           >
-            <Wrench aria-hidden="true" />
-            {steps.length} {steps.length === 1 ? 'step' : 'steps'}
+            <FileSearch aria-hidden="true" />
+            Looked up {steps.length} {steps.length === 1 ? 'thing' : 'things'}
           </button>
         )}
       </div>
@@ -86,7 +87,7 @@ export default function BuddyMessageFooter({ message, canSpeak, speaking, onSpea
               })}
             </ul>
           ) : (
-            <ol className="divide-y divide-slate-100 text-xs" aria-label="Steps Buddy took">
+            <ol className="divide-y divide-slate-100 text-xs" aria-label="What Buddy looked up">
               {steps.map((action) => (
                 <li key={action.id} className={cn('px-3 py-2', action.status === 'failed' ? 'text-red-700' : 'text-ink')}>
                   {action.summary}

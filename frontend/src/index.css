@@ -143,7 +143,8 @@ svg.lucide {
 .buddy-blink { transform-box: fill-box; transform-origin: center; animation: buddy-blink 4.6s infinite; }
 .buddy-antenna { animation: buddy-pulse 2.4s ease-in-out infinite; }
 .buddy-antenna-busy { animation: buddy-pulse 0.6s ease-in-out infinite; }
-.buddy-wave { transform-box: view-box; animation: buddy-wave 0.9s ease-in-out 2; }
+.buddy-wave-left { transform-box: view-box; animation: buddy-wave-left 1.8s ease-in-out both; }
+.buddy-wave-right { transform-box: view-box; animation: buddy-wave-right 1.8s ease-in-out both; }
 .buddy-z { opacity: 0; animation: buddy-z 2.4s ease-out infinite; }
 .buddy-hop { animation: buddy-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .buddy-talk { transform-box: fill-box; transform-origin: center; animation: buddy-talk 0.32s ease-in-out infinite alternate; }
@@ -155,6 +156,9 @@ svg.lucide {
 @keyframes buddy-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.18 } 50% { transform: scaleX(0.82); opacity: 0.1 } }
 @keyframes buddy-blink { 0%, 92%, 100% { transform: scaleY(1) } 95% { transform: scaleY(0.1) } }
 @keyframes buddy-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.45 } }
+/* Arms hang down; rotating them ~140deg around the shoulder lifts them above the head, then they wave. */
+@keyframes buddy-wave-right { 0%, 100% { transform: rotate(0) } 18% { transform: rotate(-145deg) } 34% { transform: rotate(-115deg) } 50% { transform: rotate(-150deg) } 66% { transform: rotate(-115deg) } 82% { transform: rotate(-140deg) } }
+@keyframes buddy-wave-left { 0%, 100% { transform: rotate(0) } 18% { transform: rotate(145deg) } 34% { transform: rotate(115deg) } 50% { transform: rotate(150deg) } 66% { transform: rotate(115deg) } 82% { transform: rotate(140deg) } }
 @keyframes buddy-wave { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-28deg) } 75% { transform: rotate(14deg) } }
 @keyframes buddy-z { 0% { opacity: 0; transform: translate(0, 4px) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(6px, -10px) } }
 @keyframes buddy-talk { from { transform: scaleY(0.35) } to { transform: scaleY(1.25) } }

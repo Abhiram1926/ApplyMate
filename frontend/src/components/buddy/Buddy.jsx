@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
-import { Hand, Maximize2, MessageSquarePlus, Mic, Send, Undo2, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronRight, Hand, History, Maximize2, MessageSquarePlus, Mic, Send, Undo2, Volume2, VolumeX, X } from 'lucide-react'
 import BuddyCharacter from './BuddyCharacter'
 import FormattedText from '../ai/FormattedText'
 import AgentActions, { isProposal } from '../ai/AgentActions'
@@ -11,7 +11,7 @@ import Button from '../common/Button'
 import Alert from '../common/Alert'
 import { useAuth } from '../../hooks/useAuth'
 import { useSpeechRecognition, useSpeechSynthesis } from '../../hooks/useVoice'
-import { getChatSession, sendChatMessage } from '../../services/aiService'
+import { getChatSession, listChatSessions, sendChatMessage } from '../../services/aiService'
 import { getErrorMessage } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
 
@@ -82,6 +82,8 @@ export default function Buddy() {
   const [sessionId, setSessionId] = useState(() => read(SESSION_KEY))
   const [messages, setMessages] = useState([])
   const [loadedSession, setLoadedSession] = useState(false)
+  const [view, setView] = useState('chat') // 'chat' | 'history'
+  const [pastChats, setPastChats] = useState({ loading: false, items: null, error: '' })
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -275,7 +277,34 @@ export default function Buddy() {
     })
   }
 
+  // Past conversations (shared with the Career Assistant page), newest first.
+  async function showHistory() {
+    if (view === 'history') return setView('chat')
+    setView('history')
+    setPastChats((current) => ({ ...current, loading: true, error: '' }))
+    try {
+      setPastChats({ loading: false, items: await listChatSessions(), error: '' })
+    } catch (err) {
+      setPastChats({ loading: false, items: null, error: getErrorMessage(err) })
+    }
+  }
+
+  async function openPastChat(id) {
+    tts.stop()
+    try {
+      const session = await getChatSession(id)
+      setSessionId(id)
+      write(SESSION_KEY, id)
+      setMessages(session.messages ?? [])
+      setError('')
+      setView('chat')
+    } catch (err) {
+      setPastChats((current) => ({ ...current, error: getErrorMessage(err) }))
+    }
+  }
+
   function newChat() {
+    setView('chat')
     tts.stop()
     setSessionId(null)
     write(SESSION_KEY, null)
@@ -340,9 +369,9 @@ export default function Buddy() {
             <BuddyCharacter mood={shownMood} look={look} className="relative size-11 shrink-0" />
             <div className="relative min-w-0 flex-1">
               <p className="font-display text-base font-bold leading-tight">Buddy</p>
-              <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs text-white/60">
+              <p className="flex min-w-0 items-center gap-1.5 text-xs text-white/60">
                 <span className={cn('size-1.5 rounded-full', sending ? 'animate-pulse bg-amber-300' : 'bg-emerald-400')} aria-hidden="true" />
-                {stt.listening ? 'Listening…' : sending ? 'Thinking…' : tts.speaking ? 'Speaking…' : 'Your job search buddy'}
+                <span className="truncate">{stt.listening ? 'Listening…' : sending ? 'Thinking…' : tts.speaking ? 'Speaking…' : 'Your job search buddy'}</span>
               </p>
             </div>
             <div className="relative flex items-center gap-0.5">
@@ -363,6 +392,16 @@ export default function Buddy() {
                   <Undo2 aria-hidden="true" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={showHistory}
+                aria-pressed={view === 'history'}
+                aria-label="Past conversations"
+                title="Past conversations"
+                className={cn('focus-ring grid size-8 place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white', view === 'history' ? 'bg-white/15 text-white' : 'text-white/60')}
+              >
+                <History aria-hidden="true" />
+              </button>
               <button type="button" onClick={newChat} aria-label="New conversation" title="New conversation" className="focus-ring grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white">
                 <MessageSquarePlus className="size-4" aria-hidden="true" />
               </button>
@@ -375,6 +414,10 @@ export default function Buddy() {
             </div>
           </header>
 
+          {view === 'history' ? (
+            <PastConversations state={pastChats} activeId={sessionId} onOpen={openPastChat} onNew={newChat} />
+          ) : (
+          <>
           <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain bg-canvas/60 p-4" aria-live="polite">
             {messages.length === 0 && !sending ? (
               <div className="stagger flex flex-col items-center pt-2 text-center">
@@ -484,6 +527,8 @@ export default function Buddy() {
               </Button>
             </div>
           </form>
+          </>
+          )}
         </section>
       )}
 
@@ -532,5 +577,60 @@ export default function Buddy() {
       </button>
     </>,
     document.body,
+  )
+}
+
+function relativeTime(value) {
+  const date = new Date(value)
+  const days = Math.floor((Date.now() - date.getTime()) / 86_400_000)
+  if (days < 1 && new Date().toDateString() === date.toDateString()) return `Today, ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+  if (days < 2) return 'Yesterday'
+  if (days < 7) return date.toLocaleDateString([], { weekday: 'long' })
+  return date.toLocaleDateString([], { day: 'numeric', month: 'short', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+}
+
+// The history view inside Buddy: past conversations, newest first. Clicking one continues it.
+function PastConversations({ state, activeId, onOpen, onNew }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-canvas/60">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3">
+        <p className="text-sm font-semibold text-ink">Past conversations</p>
+        <button type="button" onClick={onNew} className="focus-ring inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50">
+          <MessageSquarePlus aria-hidden="true" /> New
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto overscroll-contain p-2">
+        {state.error && <Alert className="m-2">{state.error}</Alert>}
+        {state.loading && !state.items ? (
+          <div className="space-y-2 p-2" aria-label="Loading conversations">
+            {[0, 1, 2, 3].map((index) => <div key={index} className="skeleton h-12 w-full" />)}
+          </div>
+        ) : state.items?.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-muted">No conversations yet. Ask me something and it will show up here.</p>
+        ) : (
+          <ul className="space-y-1" aria-label="Past conversations">
+            {(state.items ?? []).map((session) => (
+              <li key={session.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(session.id)}
+                  aria-current={session.id === activeId ? 'true' : undefined}
+                  className={cn(
+                    'focus-ring group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface hover:shadow-card',
+                    session.id === activeId && 'bg-surface shadow-card ring-1 ring-primary-200',
+                  )}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink">{session.title}</span>
+                    <span className="block text-xs text-muted">{relativeTime(session.updated_at ?? session.created_at)}</span>
+                  </span>
+                  <ChevronRight className="text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-500" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   )
 }
