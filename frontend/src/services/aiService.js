@@ -3,6 +3,48 @@ import apiClient from './apiClient'
 // AI calls can take 10-40 seconds, so they get a longer timeout than normal requests.
 const AI_TIMEOUT = 90000
 
+/*
+  A "lost response": the request left the browser but no readable answer came back. On Vercel this
+  happens when the function is cut off or crashes: the platform's own error page has no CORS header,
+  so the browser only sees a network error (or a bare 502/504 without our JSON error body).
+  It does NOT mean the server is down, so we:
+    1. retry once when it's safe (analyses and prep sets are cached by input, so a retry of a request
+       that actually finished returns the stored result at no extra AI cost);
+    2. if it still fails but /health answers, explain that the AI didn't finish, instead of
+       "cannot reach the server".
+*/
+export function isLostResponse(error) {
+  if (error?.code === 'ECONNABORTED') return false // our own timeout: has its own message
+  if (error?.request && !error.response) return true
+  return [502, 503, 504].includes(error?.response?.status) && !error.response?.data?.error
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export async function withAIResilience(request, { retry = false, retryDelayMs = 1500 } = {}) {
+  try {
+    return await request()
+  } catch (error) {
+    if (!isLostResponse(error)) throw error
+    if (retry) {
+      await wait(retryDelayMs)
+      try {
+        return await request()
+      } catch (second) {
+        if (!isLostResponse(second)) throw second
+        error = second // eslint-disable-line no-ex-assign
+      }
+    }
+    try {
+      await apiClient.get('/health', { timeout: 8000 })
+      error.userMessage = "The AI didn't finish this time (Google's AI service may be busy). Nothing is wrong with your input: please try again in a minute."
+    } catch {
+      // The API itself is unreachable: keep the normal "cannot reach the server" message.
+    }
+    throw error
+  }
+}
+
 export async function getAIStatus() {
   const { data } = await apiClient.get('/ai/status')
   return data // { configured, model }
@@ -22,7 +64,7 @@ function analysisPayload({ resumeId, applicationId, jobDescription, force }) {
 export async function runAnalysis(mode, input) {
   const paths = { job_match: '/ai/job-match', resume_optimization: '/ai/optimize-resume', resume_analysis: '/ai/resume-analysis' }
   const path = paths[mode] ?? paths.resume_analysis
-  const { data } = await apiClient.post(path, analysisPayload(input), { timeout: AI_TIMEOUT })
+  const { data } = await withAIResilience(() => apiClient.post(path, analysisPayload(input), { timeout: AI_TIMEOUT }), { retry: true })
   return data
 }
 
@@ -46,7 +88,7 @@ export async function deleteAnalysis(id) {
 // ---------- interview preparation ----------
 
 export async function generateQuestions({ role, experienceLevel, category, count, applicationId, jobDescription, projectDescription }) {
-  const { data } = await apiClient.post(
+  const { data } = await withAIResilience(() => apiClient.post(
     '/ai/interview-questions',
     {
       role,
@@ -58,17 +100,17 @@ export async function generateQuestions({ role, experienceLevel, category, count
       project_description: projectDescription?.trim() || null,
     },
     { timeout: AI_TIMEOUT },
-  )
+  ), { retry: false })
   return data
 }
 
 // 50+ questions from a saved analysis: three AI calls in parallel on the server, so allow extra time.
 export async function createInterviewPrep({ analysisId, perLevel = 17, experienceLevel = 'junior', force = false }) {
-  const { data } = await apiClient.post(
+  const { data } = await withAIResilience(() => apiClient.post(
     '/ai/interview-prep',
     { analysis_id: analysisId, per_level: perLevel, experience_level: experienceLevel, force },
     { timeout: 240000 },
-  )
+  ), { retry: !force })
   return data
 }
 
@@ -78,11 +120,11 @@ export async function saveInterviewProgress(id, { practiced, bookmarked }) {
 }
 
 export async function evaluateAnswer({ question, answer, role, experienceLevel, category }) {
-  const { data } = await apiClient.post(
+  const { data } = await withAIResilience(() => apiClient.post(
     '/ai/evaluate-answer',
     { question, answer, role, experience_level: experienceLevel, category },
     { timeout: AI_TIMEOUT },
-  )
+  ), { retry: true })
   return data
 }
 
@@ -98,7 +140,7 @@ export function browserTimezone() {
 }
 
 export async function sendChatMessage({ sessionId, message, includeContext = true, useDocuments = true, useTools = false }) {
-  const { data } = await apiClient.post(
+  const { data } = await withAIResilience(() => apiClient.post(
     '/ai/chat',
     {
       session_id: sessionId || null,
@@ -109,7 +151,7 @@ export async function sendChatMessage({ sessionId, message, includeContext = tru
       timezone: useTools ? browserTimezone() : null,
     },
     { timeout: AI_TIMEOUT },
-  )
+  ), { retry: false })
   return data // { session, user_message, assistant_message (with citations and actions) }
 }
 
@@ -132,7 +174,7 @@ export async function listAgentActions({ sessionId, limit = 50 } = {}) {
 
 // RAG: answer a question from the user's own documents, with citations.
 export async function askDocuments({ question, sourceTypes }) {
-  const { data } = await apiClient.post('/ai/ask', { question, source_types: sourceTypes?.length ? sourceTypes : null }, { timeout: AI_TIMEOUT })
+  const { data } = await withAIResilience(() => apiClient.post('/ai/ask', { question, source_types: sourceTypes?.length ? sourceTypes : null }, { timeout: AI_TIMEOUT }), { retry: true })
   return data // { answer, grounded, citations, sources, total_tokens }
 }
 
