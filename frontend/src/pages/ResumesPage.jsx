@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Download, Eye, FileText, Pencil, ScanSearch, Star, Trash2 } from 'lucide-react'
+import { AlertTriangle, Download, Eye, FilePenLine, FileText, Pencil, ScanSearch, Star, Trash2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -44,7 +44,7 @@ export default function ResumesPage() {
 
   return (
     <>
-      <PageHeader title="Resumes" icon={FileText} description={query.data ? `${resumes.length} version${resumes.length === 1 ? '' : 's'}. The default one is pre-selected for AI analysis.` : 'Keep every version of your resume. The default one is pre-selected for AI analysis.'} />
+      <PageHeader title="Resumes" icon={FileText} description={query.data ? `${resumes.length} version${resumes.length === 1 ? '' : 's'}. The default one is pre-selected for AI analysis.` : 'Keep every version of your resume. The default one is pre-selected for AI analysis.'} actions={<Link to="/resumes/builder" className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink shadow-card transition-colors hover:border-slate-300 hover:bg-slate-50"><FilePenLine className="size-4" aria-hidden="true" />Build a resume</Link>} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <Card className="h-fit lg:sticky lg:top-24">

@@ -220,3 +220,22 @@ svg.lucide {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+  Resume Builder printing. The printable copy lives in a portal on <body> and is hidden on
+  screen. When printing, everything else is removed and the resume is shown at its real A4 size,
+  so "Save as PDF" produces exactly what the preview shows.
+*/
+.resume-print-root { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body > *:not(.resume-print-root) { display: none !important; }
+  .resume-print-root { display: block; }
+  .resume-print-root .resume-sheet {
+    zoom: 1 !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body { background: #fff !important; }
+}

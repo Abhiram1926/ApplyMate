@@ -22,6 +22,7 @@ const ApplicationDetailPage = lazy(() => import('./pages/ApplicationDetailPage')
 const CompaniesPage = lazy(() => import('./pages/CompaniesPage'))
 const CompanyDetailPage = lazy(() => import('./pages/CompanyDetailPage'))
 const ResumesPage = lazy(() => import('./pages/ResumesPage'))
+const ResumeBuilderPage = lazy(() => import('./pages/ResumeBuilderPage'))
 const AIAnalyzerPage = lazy(() => import('./pages/AIAnalyzerPage'))
 const InterviewPrepPage = lazy(() => import('./pages/InterviewPrepPage'))
 const CareerAssistantPage = lazy(() => import('./pages/CareerAssistantPage'))
@@ -65,6 +66,7 @@ export default function App() {
                 <Route path="companies" element={<CompaniesPage />} />
                 <Route path="companies/:id" element={<CompanyDetailPage />} />
                 <Route path="resumes" element={<ResumesPage />} />
+                <Route path="resumes/builder" element={<ResumeBuilderPage />} />
                 <Route path="ai/analyzer" element={<AIAnalyzerPage />} />
                 <Route path="ai/interview-prep" element={<InterviewPrepPage />} />
                 <Route path="ai/assistant" element={<CareerAssistantPage />} />

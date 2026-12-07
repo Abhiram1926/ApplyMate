@@ -5,6 +5,7 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
+  FilePenLine,
   FileText,
   LayoutDashboard,
   MessagesSquare,
@@ -34,7 +35,8 @@ export const NAV_SECTIONS = [
     items: [
       { label: 'Applications', to: '/applications', icon: Briefcase },
       { label: 'Companies', to: '/companies', icon: Building2 },
-      { label: 'Resumes', to: '/resumes', icon: FileText },
+      { label: 'Resumes', to: '/resumes', icon: FileText, end: true },
+      { label: 'Resume Builder', to: '/resumes/builder', icon: FilePenLine },
       { label: 'Calendar', to: '/calendar', icon: CalendarDays },
     ],
   },
@@ -71,11 +73,14 @@ export function findPageTitle(pathname) {
 
 // '/applications/123' -> { label: 'Applications', section: 'Job search', to: '/applications', ... }
 export function findPage(pathname) {
+  // The longest matching path wins, so '/resumes/builder' is not mistaken for '/resumes'.
+  let best = null
   for (const section of NAV_SECTIONS) {
-    const match = section.items.find((item) => item.to && pathname.startsWith(item.to))
-    if (match) return { ...match, section: section.title }
+    for (const item of section.items) {
+      if (item.to && pathname.startsWith(item.to) && (!best || item.to.length > best.to.length)) best = { ...item, section: section.title }
+    }
   }
-  return null
+  return best
 }
 
 // Every page you can open, flattened: used by the command palette (Ctrl+K).

@@ -115,6 +115,7 @@ function ActiveItem({ item, onNavigate, collapsed }) {
     <Tooltip label={item.label} disabled={!collapsed} className="w-full">
       <NavLink
         to={item.to}
+        end={item.end}
         onClick={onNavigate}
         className={({ isActive }) =>
           cn(
