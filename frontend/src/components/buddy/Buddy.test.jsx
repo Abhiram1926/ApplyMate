@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
@@ -124,6 +124,66 @@ describe('Buddy', () => {
       })
       expect(await screen.findByText('Acme has had no reply for 10 days.')).toBeInTheDocument()
       expect(aiService.sendChatMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'Which applications need a follow-up?' }))
+    })
+  })
+
+  describe('moving Buddy', () => {
+    // jsdom has no PointerEvent: a MouseEvent with a pointerId is enough for our handlers.
+    beforeAll(() => {
+      if (!window.PointerEvent) {
+        window.PointerEvent = class PointerEvent extends MouseEvent {
+          constructor(type, init = {}) {
+            super(type, init)
+            this.pointerId = init.pointerId ?? 1
+            this.pointerType = init.pointerType ?? 'mouse'
+          }
+        }
+      }
+    })
+    afterEach(() => window.localStorage.clear())
+
+    function dragBy(button, dx, dy) {
+      fireEvent.pointerDown(button, { clientX: 100, clientY: 100, button: 0, pointerId: 1, pointerType: 'mouse' })
+      fireEvent.pointerMove(button, { clientX: 100 + dx / 2, clientY: 100 + dy / 2, pointerId: 1 })
+      fireEvent.pointerMove(button, { clientX: 100 + dx, clientY: 100 + dy, pointerId: 1 })
+      fireEvent.pointerUp(button, { clientX: 100 + dx, clientY: 100 + dy, pointerId: 1 })
+      fireEvent.click(button) // browsers send a click after the release
+    }
+
+    it('drags anywhere, remembers the spot, and the release does not open the chat', () => {
+      renderAt('/dashboard')
+      const buddy = screen.getByRole('button', { name: /open buddy/i })
+      dragBy(buddy, 200, 150) // jsdom places Buddy at 0,0, so it lands at 200,150
+
+      expect(buddy.style.left).toBe('200px')
+      expect(buddy.style.top).toBe('150px')
+      expect(JSON.parse(window.localStorage.getItem('applymate.buddyPosition'))).toEqual({ x: 200, y: 150 })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('a small wobble is still a click that opens the chat, next to where Buddy is', async () => {
+      window.localStorage.setItem('applymate.buddyPosition', JSON.stringify({ x: 40, y: 40 }))
+      renderAt('/dashboard')
+      const buddy = screen.getByRole('button', { name: /open buddy/i })
+      expect(buddy.style.left).toBe('40px') // restored from last time
+      dragBy(buddy, 2, 1)
+
+      const dialog = screen.getByRole('dialog')
+      expect(dialog.style.top).not.toBe('') // Buddy is near the top, so the chat opens below it
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Move Buddy back to the corner' }))
+      expect(buddy.style.left).toBe('')
+      expect(window.localStorage.getItem('applymate.buddyPosition')).toBeNull()
+    })
+
+    it('moves with Alt + arrow keys and goes home with Alt + Home', () => {
+      renderAt('/dashboard')
+      const buddy = screen.getByRole('button', { name: /open buddy/i })
+      fireEvent.keyDown(buddy, { key: 'ArrowRight', altKey: true })
+      fireEvent.keyDown(buddy, { key: 'ArrowDown', altKey: true })
+      expect(buddy.style.left).toBe('24px')
+      expect(buddy.style.top).toBe('32px') // kept 8px from the screen edge, then one 24px step down
+      fireEvent.keyDown(buddy, { key: 'Home', altKey: true })
+      expect(buddy.style.left).toBe('')
     })
   })
 

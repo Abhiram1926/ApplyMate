@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
-import { Hand, Maximize2, MessageSquarePlus, Mic, Send, Volume2, VolumeX, X } from 'lucide-react'
+import { Hand, Maximize2, MessageSquarePlus, Mic, Send, Undo2, Volume2, VolumeX, X } from 'lucide-react'
 import BuddyCharacter from './BuddyCharacter'
 import FormattedText from '../ai/FormattedText'
 import AgentActions, { isProposal } from '../ai/AgentActions'
 import BuddyMessageFooter from './BuddyMessageFooter'
+import useBuddyPosition, { placeNear } from './useBuddyPosition'
 import Button from '../common/Button'
 import Alert from '../common/Alert'
 import { useAuth } from '../../hooks/useAuth'
@@ -86,6 +87,7 @@ export default function Buddy() {
   const [error, setError] = useState('')
   const buddyRef = useRef(null)
   const launcherRef = useRef(null)
+  const drag = useBuddyPosition(launcherRef) // Buddy can be dragged anywhere on the screen
   const inputRef = useRef(null)
   const endRef = useRef(null)
   const panelRef = useRef(null)
@@ -95,7 +97,7 @@ export default function Buddy() {
   const [speakingId, setSpeakingId] = useState(null) // which answer is being read aloud
   const tts = useSpeechSynthesis()
   const stt = useSpeechRecognition({ onFinal: (text) => send(text) })
-  const shownMood = stt.listening ? 'listening' : tts.speaking ? 'talking' : mood
+  const shownMood = drag.dragging ? 'happy' : stt.listening ? 'listening' : tts.speaking ? 'talking' : mood
 
   const firstName = user?.full_name?.split(' ')[0] ?? 'there'
   const suggestions = SUGGESTIONS.find((entry) => pathname.startsWith(entry.match))?.items ?? DEFAULT_SUGGESTIONS
@@ -247,6 +249,7 @@ export default function Buddy() {
   if (hidden || !user) return null
 
   function toggle() {
+    if (drag.consumeDrag()) return // that "click" was the end of a drag
     setGreeting(false)
     lastActivity.current = Date.now()
     setOpen((value) => {
@@ -326,7 +329,11 @@ export default function Buddy() {
           ref={panelRef}
           role="dialog"
           aria-label="Buddy, your job search assistant"
-          className="fixed inset-x-2 bottom-24 z-40 flex h-[min(36rem,calc(100dvh-8rem))] animate-pop flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-overlay sm:inset-x-auto sm:right-6 sm:w-[25rem]"
+          style={drag.position ? placeNear(drag.position, drag.size(), { width: 400, height: 576 }) : undefined}
+          className={cn(
+            'fixed z-40 flex animate-pop flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-overlay',
+            !drag.position && 'inset-x-2 bottom-24 h-[min(36rem,calc(100dvh-8rem))] sm:inset-x-auto sm:right-6 sm:w-[25rem]',
+          )}
         >
           <header className="selection-on-dark relative flex items-center gap-3 overflow-hidden bg-sidebar px-4 py-3 text-white">
             <div aria-hidden="true" className="absolute -right-10 -top-16 size-40 animate-drift rounded-full bg-primary-600/40 blur-2xl" />
@@ -349,6 +356,11 @@ export default function Buddy() {
                   className={cn('focus-ring grid size-8 place-items-center rounded-lg transition-colors hover:bg-white/10', voiceOn ? 'text-white' : 'text-white/45 hover:text-white')}
                 >
                   {voiceOn ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+                </button>
+              )}
+              {drag.position && (
+                <button type="button" onClick={drag.reset} aria-label="Move Buddy back to the corner" title="Move Buddy back to the corner" className="focus-ring grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+                  <Undo2 aria-hidden="true" />
                 </button>
               )}
               <button type="button" onClick={newChat} aria-label="New conversation" title="New conversation" className="focus-ring grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white">
@@ -476,13 +488,18 @@ export default function Buddy() {
       )}
 
       {/* greeting bubble */}
-      {greeting && !open && (
-        <div role="status" className="fixed bottom-[6.5rem] right-5 z-40 max-w-[15rem] animate-pop rounded-2xl rounded-br-md border border-line bg-surface px-4 py-3 text-sm text-ink shadow-overlay sm:right-7">
+      {greeting && !open && !drag.dragging && (
+        <div
+          role="status"
+          style={drag.position ? placeNear(drag.position, drag.size(), { width: 240, gap: 8 }) : undefined}
+          className={cn('fixed z-40 max-w-[15rem] animate-pop rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink shadow-overlay', !drag.position && 'bottom-[6.5rem] right-5 rounded-br-md sm:right-7')}
+        >
           <button type="button" onClick={() => setGreeting(false)} aria-label="Dismiss" className="focus-ring absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-line bg-surface text-muted shadow-card hover:text-ink">
             <X className="size-3" aria-hidden="true" />
           </button>
           <p className="flex items-center gap-1.5 font-semibold">Hi {firstName}! <Hand className="buddy-wave-hand text-amber-500" aria-hidden="true" /></p>
           <p className="mt-0.5 text-muted">I&apos;m Buddy. Ask me anything about your job search.</p>
+          <p className="mt-1.5 text-xs text-muted/80">Tip: drag me anywhere on the screen.</p>
         </div>
       )}
 
@@ -491,12 +508,20 @@ export default function Buddy() {
         ref={launcherRef}
         type="button"
         onClick={toggle}
-        onMouseEnter={() => mood === 'idle' && flashMood('waving', 1900)}
+        {...drag.handlers}
+        style={drag.style}
+        onMouseEnter={() => mood === 'idle' && !drag.dragging && flashMood('waving', 1900)}
         aria-label={open ? 'Close Buddy' : 'Open Buddy, your job search assistant'}
+        aria-description="Drag to move Buddy anywhere. With the keyboard: Alt plus arrow keys, Alt plus Home to reset."
         aria-expanded={open}
-        className="focus-ring group fixed bottom-3 right-3 z-40 rounded-full sm:bottom-5 sm:right-5"
+        title="Click to chat · drag to move"
+        className={cn(
+          'focus-ring group fixed z-40 touch-none select-none rounded-full',
+          drag.dragging ? 'cursor-grabbing' : 'cursor-grab',
+          !drag.position && 'bottom-3 right-3 sm:bottom-5 sm:right-5',
+        )}
       >
-        <span ref={buddyRef} className={cn('block size-[4.5rem] transition-transform duration-200 group-hover:scale-110 group-active:scale-95 sm:size-20', hop && 'buddy-hop')} onAnimationEnd={(event) => event.target === event.currentTarget && setHop(false)}>
+        <span ref={buddyRef} className={cn('block size-[4.5rem] transition-transform duration-200 sm:size-20', drag.dragging ? 'rotate-[-8deg] scale-110' : 'group-hover:scale-110 group-active:scale-95', hop && !drag.dragging && 'buddy-hop')} onAnimationEnd={(event) => event.target === event.currentTarget && setHop(false)}>
           <BuddyCharacter mood={shownMood} look={look} className="size-full drop-shadow-[0_10px_18px_rgb(81_69_205/0.35)]" />
         </span>
         {open && (
