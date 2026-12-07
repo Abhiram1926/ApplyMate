@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
@@ -72,14 +72,20 @@ describe('Buddy', () => {
 
   describe('with voice support', () => {
     let spoken
+    let voicesUsed
     let recognition
     beforeEach(() => {
       spoken = []
+      voicesUsed = []
       window.SpeechSynthesisUtterance = function Utterance(text) { this.text = text }
       window.speechSynthesis = {
-        speak: vi.fn((utterance) => { spoken.push(utterance.text); utterance.onstart?.() }),
+        speak: vi.fn((utterance) => { spoken.push(utterance.text); voicesUsed.push({ voice: utterance.voice?.name, rate: utterance.rate }); utterance.onstart?.() }),
         cancel: vi.fn(),
-        getVoices: () => [],
+        getVoices: () => [
+          { name: 'Microsoft Ravi - English (India)', lang: 'en-IN' },
+          { name: 'Microsoft Zira - English (United States)', lang: 'en-US' },
+          { name: 'Google UK English Female', lang: 'en-GB' },
+        ],
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       }
@@ -105,9 +111,27 @@ describe('Buddy', () => {
       await screen.findByText(/needs a follow-up/)
       expect(spoken).toEqual(['Acme needs a follow-up .'])
 
-      await userEvent.click(screen.getByRole('button', { name: /mute buddy.s voice/i }))
+      expect(voicesUsed[0].voice).not.toMatch(/Ravi/) // a female voice by default
+
+      await userEvent.click(screen.getByRole('button', { name: 'Voice settings' }))
+      const readAloud = screen.getByRole('switch', { name: /read answers aloud/i })
+      await userEvent.click(readAloud)
       expect(window.localStorage.getItem('applymate.buddyVoice')).toBe('off')
-      expect(screen.getByRole('button', { name: /turn on buddy.s voice/i })).toHaveAttribute('aria-pressed', 'false')
+      expect(readAloud).toHaveAttribute('aria-checked', 'false')
+    })
+
+    it('lets you pick another voice and speed, plays a sample, and remembers them', async () => {
+      renderAt('/dashboard')
+      await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+      await userEvent.click(screen.getByRole('button', { name: 'Voice settings' }))
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Voice' }))
+      await userEvent.click(screen.getByRole('option', { name: /Female · English \(United Kingdom\)|UK English Female/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Slow' }))
+      await waitFor(() => expect(voicesUsed.at(-1)).toEqual({ voice: 'Google UK English Female', rate: 0.8 }))
+      expect(spoken.at(-1)).toMatch(/I'm Buddy/)
+      expect(JSON.parse(window.localStorage.getItem('applymate.buddyVoiceSettings'))).toEqual({ voiceName: 'Google UK English Female', rate: 0.8 })
+      expect(screen.getByRole('button', { name: 'Slow' })).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('listens to the microphone and sends what was said', async () => {

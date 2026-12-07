@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FEMALE_VOICE, MALE_VOICE, SPEECH_RATE, pickVoice, toSpeakableText } from './useVoice'
+import { FEMALE_VOICE, MALE_VOICE, SPEECH_RATE, describeVoice, pickVoice, rankedVoices, toSpeakableText } from './useVoice'
 
 const voice = (name, lang = 'en-US', localService = true) => ({ name, lang, localService })
 
@@ -45,5 +45,12 @@ describe('Buddy voice', () => {
       expect([name, FEMALE_VOICE.test(name)]).toEqual([name, gender === 'female'])
       expect([name, MALE_VOICE.test(name)]).toEqual([name, gender === 'male'])
     }
+  })
+
+  it('gives voices short, distinct names and lists female voices first', () => {
+    expect(describeVoice(voice('Microsoft Neerja Online (Natural) - English (India)', 'en-IN'))).toEqual({ name: 'Neerja', accent: 'English (India)', gender: 'Female', natural: true })
+    expect(describeVoice(voice('Microsoft Ava Multilingual Online (Natural) - English (United States)')).name).toBe('Ava Multilingual')
+    const ranked = rankedVoices([voice('Microsoft Guy Online (Natural) - English (United States)'), voice('Microsoft Jenny Online (Natural) - English (United States)'), voice('Français', 'fr-FR')])
+    expect(ranked.map((item) => item.name)).toEqual(['Microsoft Jenny Online (Natural) - English (United States)', 'Microsoft Guy Online (Natural) - English (United States)'])
   })
 })

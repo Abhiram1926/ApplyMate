@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 /*
   Buddy's voice, using the browser's built-in Web Speech API (free, no API key):
@@ -55,17 +55,77 @@ export function pickVoice(voices) {
   return [...english].sort((a, b) => score(b) - score(a))[0] ?? voices[0] ?? null
 }
 
+// ---------- the user's chosen voice and speed (shared by Buddy and the mock interview) ----------
+
+const SETTINGS_KEY = 'applymate.buddyVoiceSettings'
+export const SPEEDS = [
+  { value: 0.8, label: 'Slow' },
+  { value: 0.9, label: 'Calm' },
+  { value: 1, label: 'Normal' },
+]
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY))
+    return { voiceName: saved?.voiceName ?? null, rate: SPEEDS.some((speed) => speed.value === saved?.rate) ? saved.rate : SPEECH_RATE }
+  } catch {
+    return { voiceName: null, rate: SPEECH_RATE }
+  }
+}
+
+let settings = typeof window === 'undefined' ? { voiceName: null, rate: SPEECH_RATE } : loadSettings()
+const listeners = new Set()
+
+export function setVoiceSettings(partial) {
+  settings = { ...settings, ...partial }
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+  } catch {
+    /* not remembered: fine */
+  }
+  listeners.forEach((listener) => listener())
+}
+
+export function useVoiceSettings() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => settings,
+  )
+}
+
+// "Microsoft Neerja Online (Natural) - English (India)" -> { name: 'Neerja', accent: 'English (India)', gender: 'Female' }
+export function describeVoice(voice) {
+  const full = voice.name ?? ''
+  const [base, accent] = full.split(' - ')
+  const name = base.replace(/^(Microsoft|Google|Apple)\s+/i, '').replace(/\s*Online\s*\(Natural\)/i, '').trim()
+  const gender = FEMALE_VOICE.test(full) ? 'Female' : MALE_VOICE.test(full) ? 'Male' : null
+  return { name: name || full, accent: accent ?? voice.lang, gender, natural: /natural|online|neural/i.test(full) }
+}
+
+// English voices, best first: female, the user's accent, natural-sounding.
+export function rankedVoices(voices) {
+  const best = pickVoice(voices)
+  const english = voices.filter((voice) => voice.lang?.toLowerCase().startsWith('en'))
+  const language = (typeof navigator !== 'undefined' && navigator.language || 'en-US').toLowerCase()
+  const score = (voice) => (voice === best ? 100 : 0) + (FEMALE_VOICE.test(voice.name) ? 20 : 0) - (MALE_VOICE.test(voice.name) ? 20 : 0)
+    + (voice.lang?.toLowerCase() === language ? 4 : 0) + (/natural|online|neural/i.test(voice.name) ? 3 : 0)
+  return [...english].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name))
+}
+
 export function useSpeechSynthesis() {
   const supported = Boolean(synth() && typeof window.SpeechSynthesisUtterance !== 'undefined')
   const [speaking, setSpeaking] = useState(false)
+  const [voices, setVoices] = useState([])
   const voiceRef = useRef(null)
+  const chosen = useVoiceSettings()
 
   useEffect(() => {
     if (!supported) return undefined
     const speech = synth() // keep this instance for the cleanup
-    const load = () => {
-      voiceRef.current = pickVoice(speech.getVoices())
-    }
+    const load = () => setVoices(rankedVoices(speech.getVoices()))
     load()
     speech.addEventListener?.('voiceschanged', load)
     return () => {
@@ -73,6 +133,9 @@ export function useSpeechSynthesis() {
       speech.cancel()
     }
   }, [supported])
+
+  // The voice the user picked (if this browser has it), otherwise the best female voice.
+  voiceRef.current = voices.find((voice) => voice.name === chosen.voiceName) ?? voices[0] ?? null
 
   const stop = useCallback(() => {
     if (!supported) return
@@ -87,7 +150,7 @@ export function useSpeechSynthesis() {
       synth().cancel()
       const utterance = new window.SpeechSynthesisUtterance(words)
       if (voiceRef.current) utterance.voice = voiceRef.current
-      utterance.rate = SPEECH_RATE
+      utterance.rate = settings.rate
       utterance.pitch = SPEECH_PITCH
       utterance.onstart = () => setSpeaking(true)
       utterance.onend = () => setSpeaking(false)
@@ -97,7 +160,7 @@ export function useSpeechSynthesis() {
     [supported],
   )
 
-  return { supported, speaking, speak, stop }
+  return { supported, speaking, speak, stop, voices, voice: voiceRef.current, rate: chosen.rate }
 }
 
 // continuous: keep listening through pauses until stop() is called (for long answers, e.g. the mock

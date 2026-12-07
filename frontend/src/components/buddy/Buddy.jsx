@@ -7,6 +7,7 @@ import FormattedText from '../ai/FormattedText'
 import AgentActions, { isProposal } from '../ai/AgentActions'
 import BuddyMessageFooter from './BuddyMessageFooter'
 import useBuddyPosition, { placeNear } from './useBuddyPosition'
+import BuddyVoiceSettings from './BuddyVoiceSettings'
 import Button from '../common/Button'
 import Alert from '../common/Alert'
 import { useAuth } from '../../hooks/useAuth'
@@ -82,7 +83,7 @@ export default function Buddy() {
   const [sessionId, setSessionId] = useState(() => read(SESSION_KEY))
   const [messages, setMessages] = useState([])
   const [loadedSession, setLoadedSession] = useState(false)
-  const [view, setView] = useState('chat') // 'chat' | 'history'
+  const [view, setView] = useState('chat') // 'chat' | 'history' | 'voice'
   const [pastChats, setPastChats] = useState({ loading: false, items: null, error: '' })
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -378,11 +379,11 @@ export default function Buddy() {
               {tts.supported && (
                 <button
                   type="button"
-                  onClick={toggleVoice}
-                  aria-pressed={voiceOn}
-                  aria-label={voiceOn ? 'Mute Buddy’s voice' : 'Turn on Buddy’s voice'}
-                  title={voiceOn ? 'Voice on: Buddy reads answers aloud' : 'Voice off'}
-                  className={cn('focus-ring grid size-8 place-items-center rounded-lg transition-colors hover:bg-white/10', voiceOn ? 'text-white' : 'text-white/45 hover:text-white')}
+                  onClick={() => setView((current) => (current === 'voice' ? 'chat' : 'voice'))}
+                  aria-pressed={view === 'voice'}
+                  aria-label="Voice settings"
+                  title={voiceOn ? 'Voice settings (voice on)' : 'Voice settings (muted)'}
+                  className={cn('focus-ring grid size-8 place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white', view === 'voice' ? 'bg-white/15 text-white' : voiceOn ? 'text-white/80' : 'text-white/45')}
                 >
                   {voiceOn ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
                 </button>
@@ -414,7 +415,9 @@ export default function Buddy() {
             </div>
           </header>
 
-          {view === 'history' ? (
+          {view === 'voice' ? (
+            <BuddyVoiceSettings tts={tts} voiceOn={voiceOn} onToggleVoice={toggleVoice} firstName={firstName} />
+          ) : view === 'history' ? (
             <PastConversations state={pastChats} activeId={sessionId} onOpen={openPastChat} onNew={newChat} />
           ) : (
           <>
