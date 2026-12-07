@@ -27,13 +27,32 @@ export function toSpeakableText(markdown = '') {
     .trim()
 }
 
-// A natural-sounding English voice: the user's own locale first, "Natural/Online/Google" voices preferred.
-function pickVoice(voices) {
+/*
+  Buddy speaks with a calm, natural FEMALE English voice.
+  Browsers don't say which voices are female, so we recognise the well-known names on each
+  platform (Windows / Edge, Chrome, macOS / iOS, Android), prefer the user's own accent (en-IN
+  in India: Neerja, Heera, Veena) and the high-quality "Natural / Online" voices, and avoid
+  known male voices. If none is installed, the best remaining English voice is used.
+*/
+// \b = whole words only, so "male" never matches inside "female".
+export const FEMALE_VOICE = /\b(female|woman|aria|jenny|michelle|emma|ava|sonia|libby|natasha|clara|neerja|heera|veena|kalpana|swara|zira|hazel|susan|catherine|linda|heather|samantha|karen|moira|tessa|fiona|victoria|serena|allison|kate|nicky|zoe|maisie|emily|ana|leah|luna|molly|rosa|imani|asilia|ezinne|google us english)\b/i
+export const MALE_VOICE = /\b(male|man|guy|david|mark|george|ryan|eric|christopher|andrew|brian|roger|steffan|thomas|william|prabhat|ravi|hemant|daniel|alex|fred|oliver|arthur|aaron|gordon|rishi|tom|liam|sam|connor|chilemba|abeo|mitchell|james|wayne|elimu|luke)\b/i
+
+export const SPEECH_RATE = 0.9 // a little slower than normal: calm and easy to follow
+export const SPEECH_PITCH = 1.05
+
+export function pickVoice(voices) {
   const language = (navigator.language || 'en-US').toLowerCase()
   const english = voices.filter((voice) => voice.lang?.toLowerCase().startsWith('en'))
-  const score = (voice) =>
-    (voice.lang?.toLowerCase() === language ? 4 : 0) + (/natural|online|neural/i.test(voice.name) ? 3 : 0) + (/google/i.test(voice.name) ? 2 : 0) + (voice.localService ? 0 : 1)
-  return english.sort((a, b) => score(b) - score(a))[0] ?? voices[0] ?? null
+  const score = (voice) => {
+    const name = voice.name ?? ''
+    // Google's Chrome voices name their gender explicitly ("Google UK English Female" / "... Male").
+    return (FEMALE_VOICE.test(name) ? 20 : 0) - (MALE_VOICE.test(name) ? 20 : 0)
+      + (voice.lang?.toLowerCase() === language ? 4 : 0)
+      + (/natural|online|neural/i.test(name) ? 3 : 0)
+      + (/google/i.test(name) ? 1 : 0)
+  }
+  return [...english].sort((a, b) => score(b) - score(a))[0] ?? voices[0] ?? null
 }
 
 export function useSpeechSynthesis() {
@@ -68,8 +87,8 @@ export function useSpeechSynthesis() {
       synth().cancel()
       const utterance = new window.SpeechSynthesisUtterance(words)
       if (voiceRef.current) utterance.voice = voiceRef.current
-      utterance.rate = 1.02
-      utterance.pitch = 1.08 // a touch brighter: Buddy is cheerful
+      utterance.rate = SPEECH_RATE
+      utterance.pitch = SPEECH_PITCH
       utterance.onstart = () => setSpeaking(true)
       utterance.onend = () => setSpeaking(false)
       utterance.onerror = () => setSpeaking(false)
