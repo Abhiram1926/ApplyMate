@@ -38,7 +38,7 @@ export default function InterviewPrepCTA({ analysis }) {
   return (
     <section
       aria-labelledby="prep-cta-title"
-      className="relative overflow-hidden rounded-xl bg-gradient-to-br from-primary-800 via-primary-700 to-secondary-700 p-5 text-white shadow-sm sm:p-6"
+      className="selection-on-dark relative overflow-hidden rounded-xl bg-gradient-to-br from-primary-800 via-primary-700 to-secondary-700 p-5 text-white shadow-sm sm:p-6"
     >
       <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
       <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">

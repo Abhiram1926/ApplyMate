@@ -41,7 +41,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const { user } = useAuth()
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-white">
+    <div className="selection-on-dark flex h-full flex-col bg-sidebar text-white">
       <div className={cn('flex h-16 shrink-0 items-center border-b border-white/[0.06]', collapsed ? 'justify-center px-2' : 'px-5')}>
         <BrandMark compact={collapsed} tagline />
       </div>
@@ -107,7 +107,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   )
 }
 
-const itemBase = 'group relative flex items-center gap-3 rounded-lg text-[13.5px] font-medium'
+const itemBase = 'group relative flex select-none items-center gap-3 rounded-lg text-[13.5px] font-medium'
 
 function ActiveItem({ item, onNavigate, collapsed }) {
   const Icon = item.icon

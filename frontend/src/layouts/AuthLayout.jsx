@@ -16,7 +16,7 @@ const STEPS = [
 export default function AuthLayout() {
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <aside className="relative isolate hidden flex-col justify-between overflow-hidden bg-sidebar p-12 text-white/80 lg:flex">
+      <aside className="selection-on-dark relative isolate hidden flex-col justify-between overflow-hidden bg-sidebar p-12 text-white/80 lg:flex">
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 -z-10 size-[28rem] animate-drift rounded-full bg-primary-600/30 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-16 -z-10 size-96 animate-drift rounded-full bg-secondary-600/25 blur-3xl [animation-delay:-8s]" />
         <div
@@ -64,7 +64,7 @@ export default function AuthLayout() {
       </aside>
 
       <main className="flex min-w-0 flex-col">
-        <div className="flex items-center justify-between bg-sidebar px-4 py-4 lg:hidden">
+        <div className="selection-on-dark flex items-center justify-between bg-sidebar px-4 py-4 lg:hidden">
           <Link to="/welcome" className="focus-ring rounded-xl" aria-label="ApplyMate home">
             <BrandMark tagline />
           </Link>

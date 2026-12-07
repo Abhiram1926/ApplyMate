@@ -49,7 +49,7 @@ export default function LoginPage() {
       </div>
       <Link
         to="/register"
-        className="focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface text-[15px] font-medium text-ink shadow-card transition-all hover:border-primary-200 hover:bg-primary-50/50 hover:text-primary-800 active:scale-[0.98]"
+        className="focus-ring flex h-11 w-full select-none items-center justify-center gap-2 rounded-lg border border-line bg-surface text-[15px] font-medium text-ink shadow-card transition-all hover:border-primary-200 hover:bg-primary-50/50 hover:text-primary-800 active:scale-[0.98]"
       >
         <UserPlus className="size-4" aria-hidden="true" />
         Create a free account

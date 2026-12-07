@@ -27,7 +27,7 @@ import { cn } from '../utils/cn'
   Everything described here is a real feature; the hero picture is an illustration (aria-hidden).
 */
 
-const cta = 'focus-ring inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 active:scale-[0.98]'
+const cta = 'focus-ring select-none inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 active:scale-[0.98]'
 
 const STEPS = [
   {
@@ -98,17 +98,17 @@ export default function WelcomePage() {
       {intro && <IntroSplash />}
 
       {/* ---------- Hero ---------- */}
-      <section className="relative isolate overflow-hidden bg-sidebar text-white">
+      <section className="selection-on-dark relative isolate overflow-hidden bg-sidebar text-white">
         <HeroBackdrop />
         <Spotlight />
 
         <header className={cn('relative mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-5 sm:px-6 lg:px-8', intro ? 'opacity-0' : 'animate-enter')}>
           <BrandMark tagline />
           <nav aria-label="Account" className="flex items-center gap-2 whitespace-nowrap">
-            <Link to="/login" className="focus-ring inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white">
+            <Link to="/login" className="focus-ring inline-flex select-none h-10 items-center rounded-xl px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white">
               Log in
             </Link>
-            <Link to="/register" className="focus-ring hidden h-10 items-center rounded-xl bg-white px-4 text-sm font-semibold text-primary-800 shadow-lg shadow-primary-950/30 transition-colors hover:bg-primary-50 sm:inline-flex">
+            <Link to="/register" className="focus-ring hidden select-none h-10 items-center rounded-xl bg-white px-4 text-sm font-semibold text-primary-800 shadow-lg shadow-primary-950/30 transition-colors hover:bg-primary-50 sm:inline-flex">
               Create account
             </Link>
           </nav>
@@ -211,7 +211,7 @@ export default function WelcomePage() {
 
       {/* ---------- Final call to action ---------- */}
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <Reveal className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 px-6 py-14 text-center text-white shadow-overlay sm:px-12">
+        <Reveal className="selection-on-dark relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 px-6 py-14 text-center text-white shadow-overlay sm:px-12">
           <div aria-hidden="true" className="absolute -right-20 -top-24 -z-10 size-72 animate-drift rounded-full bg-white/10 blur-3xl" />
           <div aria-hidden="true" className="absolute -bottom-24 -left-16 -z-10 size-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
           <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Ready for your next application?</h2>
@@ -241,7 +241,7 @@ export default function WelcomePage() {
 
 function IntroSplash() {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 grid animate-intro place-items-center bg-sidebar">
+    <div aria-hidden="true" className="selection-on-dark pointer-events-none fixed inset-0 z-50 grid animate-intro place-items-center bg-sidebar">
       <div className="absolute size-80 animate-pulse rounded-full bg-primary-600/30 blur-3xl" />
       <div className="relative flex flex-col items-center gap-5">
         <span className="grid size-20 animate-logo-in place-items-center rounded-3xl bg-gradient-to-br from-primary-500 to-secondary-600 shadow-[0_0_60px_-5px_rgb(124_58_237/0.8)] ring-1 ring-white/20">

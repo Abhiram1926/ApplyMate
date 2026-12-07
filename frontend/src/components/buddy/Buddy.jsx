@@ -328,7 +328,7 @@ export default function Buddy() {
           aria-label="Buddy, your job search assistant"
           className="fixed inset-x-2 bottom-24 z-40 flex h-[min(36rem,calc(100dvh-8rem))] animate-pop flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-overlay sm:inset-x-auto sm:right-6 sm:w-[25rem]"
         >
-          <header className="relative flex items-center gap-3 overflow-hidden bg-sidebar px-4 py-3 text-white">
+          <header className="selection-on-dark relative flex items-center gap-3 overflow-hidden bg-sidebar px-4 py-3 text-white">
             <div aria-hidden="true" className="absolute -right-10 -top-16 size-40 animate-drift rounded-full bg-primary-600/40 blur-2xl" />
             <BuddyCharacter mood={shownMood} look={look} className="relative size-11 shrink-0" />
             <div className="relative min-w-0 flex-1">

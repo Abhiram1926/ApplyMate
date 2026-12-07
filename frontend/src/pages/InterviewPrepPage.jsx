@@ -166,7 +166,7 @@ function GetStarted({ sources, loadingSources, onCreated }) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="bg-gradient-to-br from-primary-800 via-primary-700 to-secondary-700 px-5 py-8 text-white sm:px-8">
+      <div className="selection-on-dark bg-gradient-to-br from-primary-800 via-primary-700 to-secondary-700 px-5 py-8 text-white sm:px-8">
         <GraduationCap className="size-8 text-white/80" aria-hidden="true" />
         <h2 className="mt-3 text-xl font-semibold sm:text-2xl">Get interview-ready for a specific job</h2>
         <p className="mt-1 max-w-2xl text-sm text-white/85">

@@ -162,6 +162,14 @@ svg.lucide {
 @keyframes buddy-eq { from { height: 25% } to { height: 100% } }
 @keyframes buddy-hop { 0% { transform: translateY(0) scale(1) } 30% { transform: translateY(-14px) scale(1.04, 0.96) } 60% { transform: translateY(0) scale(1.06, 0.94) } 100% { transform: none } }
 
+/* On dark surfaces (sidebar, hero, purple banners) a brighter highlight with dark text stands out. */
+@utility selection-on-dark {
+  &::selection, & *::selection {
+    background: #c4b5fd;
+    color: #1e1b4b;
+  }
+}
+
 /* Loading placeholder with a soft moving highlight. Usage: <div className="skeleton h-4 w-32" /> */
 @utility skeleton {
   position: relative;
@@ -208,8 +216,18 @@ svg.lucide {
       scrollbar-color: rgb(148 163 184 / 0.5) transparent;
     }
   }
+  /*
+    Selected text: brand purple with WHITE text, readable on light and dark backgrounds.
+    The color matters: gradient headings ("ApplyMate") are transparent text, and a selection that
+    only sets a background makes them disappear. Dark areas use .selection-on-dark below.
+  */
   ::selection {
-    background: var(--color-primary-100);
+    background: var(--color-primary-500);
+    color: #fff;
+  }
+  /* UI controls aren't content: double-clicking a button or tab shouldn't paint it. */
+  button, [role="tab"], [role="option"], [role="menuitem"], kbd {
+    user-select: none;
   }
 }
 
