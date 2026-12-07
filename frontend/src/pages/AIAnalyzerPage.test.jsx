@@ -18,6 +18,9 @@ const ANALYSIS = {
   id: 'an1',
   analysis_type: 'resume_analysis',
   title: 'Frontend Dev @ Acme',
+  resume_id: 'r1',
+  application_id: null,
+  job_description: 'We need React, TypeScript and testing skills for a frontend developer role in Bengaluru.',
   match_score: 56,
   created_at: '2026-12-01T10:00:00Z',
   cached: false,
@@ -85,14 +88,33 @@ describe('AIAnalyzerPage', () => {
     expect(within(table).getByText('TypeScript')).toBeInTheDocument()
   }, 15000)
 
-  it("uses the application's saved description in job-match mode from the URL", async () => {
-    aiService.runAnalysis.mockResolvedValue({ ...ANALYSIS, analysis_type: 'job_match', result: { ...ANALYSIS.result, requirements: [], suggested_projects: [], improvements: [], interview_topics: [], score_breakdown: { method: 'm', counts: { met: 0, partial: 0, missing: 0 }, earned_weight: 0, total_weight: 0 } } })
+  it("uses the application's saved description, and an old job-match link opens Analysis", async () => {
+    aiService.runAnalysis.mockResolvedValue(ANALYSIS)
     renderPage('/ai/analyzer?application=a1&mode=job_match')
-    expect(await screen.findByRole('tab', { name: 'Job match' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: 'Analysis' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tab', { name: 'Job match' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Optimize' })).toBeInTheDocument()
     await screen.findByText(/leave empty to use the application's saved description/i)
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
-    await waitFor(() => expect(aiService.runAnalysis).toHaveBeenCalledWith('job_match', expect.objectContaining({ applicationId: 'a1', jobDescription: '' })))
+    await waitFor(() => expect(aiService.runAnalysis).toHaveBeenCalledWith('resume_analysis', expect.objectContaining({ applicationId: 'a1', jobDescription: '' })))
   })
+
+  it('offers Optimize as the next step, for exactly the analysed resume and job', async () => {
+    aiService.runAnalysis.mockResolvedValueOnce(ANALYSIS).mockResolvedValueOnce({
+      ...ANALYSIS, id: 'op1', analysis_type: 'resume_optimization', match_score: null,
+      result: { summary: 'Frontend developer focused on React.', bullets: [], skills_to_highlight: ['React'], missing_skills: ['TypeScript'], tips: [], resume_title: 'Main resume', disclaimer: 'd' },
+    })
+    renderPage()
+    await screen.findByText('Main resume (default)')
+    await userEvent.type(screen.getByLabelText(/job description/i), JD)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Optimize my resume' }))
+    await waitFor(() => expect(aiService.runAnalysis).toHaveBeenLastCalledWith('resume_optimization', {
+      resumeId: 'r1', applicationId: null, jobDescription: ANALYSIS.job_description,
+    }))
+    expect(screen.getByRole('tab', { name: 'Optimize' })).toHaveAttribute('aria-selected', 'true')
+  }, 15000)
 
   it('shows API errors such as rate limits', async () => {
     aiService.runAnalysis.mockRejectedValue({ response: { status: 429, data: { error: { code: 'ai_rate_limited', message: 'The AI service is busy. Please wait a minute.' } } } })

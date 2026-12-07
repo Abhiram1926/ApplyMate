@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { History, RefreshCw, ScanSearch, Sparkles, Trash2 } from 'lucide-react'
+import { History, RefreshCw, ScanSearch, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -24,10 +24,17 @@ import { getErrorMessage } from '../utils/apiError'
 import { formatDate } from '../utils/format'
 import { cn } from '../utils/cn'
 
+/*
+  Two modes, used in this order:
+    1. Analysis: how well the resume fits the job (skill coverage, matching / missing skills,
+       honest improvements, what to learn). Interview Prep is built from it.
+    2. Optimize: rewrites the resume's EXISTING lines for the job, plus a tailored summary.
+  "Job match" was removed from the form: it repeated Analysis (its interview topics now live in
+  Interview Prep). Saved job-match results still open from the history list.
+*/
 const MODES = [
-  { id: 'resume_analysis', label: 'Analysis', button: 'Analyze', hint: 'Keyword / skill coverage, matching & missing skills, honest improvements and skills to learn.' },
-  { id: 'job_match', label: 'Job match', button: 'Analyze', hint: 'Requirement-by-requirement fit, project ideas and interview topics.' },
-  { id: 'resume_optimization', label: 'Optimize', button: 'Optimize my resume', hint: "Rewrites your EXISTING bullets for this job. Never adds skills, tools or numbers you don't have." },
+  { id: 'resume_analysis', label: 'Analysis', button: 'Analyze', hint: 'Step 1. How well your resume fits this job: skill coverage, matching and missing skills, honest improvements and what to learn.' },
+  { id: 'resume_optimization', label: 'Optimize', button: 'Optimize my resume', hint: "Step 2. Rewrites your EXISTING resume lines for this job and drafts a tailored summary. Never adds skills, tools or numbers you don't have." },
 ]
 
 export const ANALYSIS_TYPE_LABELS = { resume_analysis: 'Resume analysis', job_match: 'Job match', resume_optimization: 'Optimized resume' }
@@ -77,6 +84,27 @@ export default function AIAnalyzerPage() {
     }
   }
 
+  // Step 2 from a finished analysis: optimize for EXACTLY that resume and job description.
+  async function optimizeFor(source) {
+    setMode('resume_optimization')
+    setError('')
+    setRunning(true)
+    try {
+      const result = await runAnalysis('resume_optimization', {
+        resumeId: source.resume_id,
+        applicationId: source.application_id,
+        jobDescription: source.job_description ?? '',
+      })
+      setAnalysis(result)
+      history.reload({ silent: true })
+      if (result.cached) showToast({ title: 'Showing your earlier result', description: 'This resume was already optimized for this job, so no new AI call was needed.', tone: 'info' })
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setRunning(false)
+    }
+  }
+
   async function openHistory(id) {
     try {
       setAnalysis(await getAnalysis(id))
@@ -98,7 +126,7 @@ export default function AIAnalyzerPage() {
           <Card>
             <CardHeader title="New analysis" />
             <CardBody className="space-y-4">
-              <div role="tablist" aria-label="Analysis type" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+              <div role="tablist" aria-label="Analysis type" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                 {MODES.map((item) => (
                   <button
                     key={item.id}
@@ -191,6 +219,21 @@ export default function AIAnalyzerPage() {
                   {analysis.analysis_type === 'resume_optimization'
                     ? <ResumeOptimization analysis={analysis} actions={actions} />
                     : <AnalysisResult analysis={analysis} actions={actions} />}
+                  {analysis.analysis_type !== 'resume_optimization' && analysis.resume_id && (
+                    <Card className="overflow-hidden">
+                      <div className="flex flex-col gap-4 bg-gradient-to-r from-primary-50 via-surface to-secondary-50 p-5 sm:flex-row sm:items-center sm:p-6">
+                        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-600 text-white shadow-sm shadow-primary-600/30">
+                          <Wand2 aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-primary-700">Next step</p>
+                          <h3 className="font-display text-base font-bold text-ink">Optimize your resume for this job</h3>
+                          <p className="mt-0.5 text-sm text-muted">Rewrites your existing resume lines in this job's language and drafts a tailored summary. It never adds skills you don't have.</p>
+                        </div>
+                        <Button leftIcon={Wand2} onClick={() => optimizeFor(analysis)} className="shrink-0">Optimize my resume</Button>
+                      </div>
+                    </Card>
+                  )}
                 </div>
               )
             })()
