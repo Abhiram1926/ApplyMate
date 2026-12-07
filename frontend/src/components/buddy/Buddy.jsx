@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
-import { Hand, Maximize2, MessageSquarePlus, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { Hand, Maximize2, MessageSquarePlus, Mic, Send, Volume2, VolumeX, X } from 'lucide-react'
 import BuddyCharacter from './BuddyCharacter'
 import FormattedText from '../ai/FormattedText'
-import Citations from '../ai/Citations'
-import AgentActions from '../ai/AgentActions'
+import AgentActions, { isProposal } from '../ai/AgentActions'
+import BuddyMessageFooter from './BuddyMessageFooter'
 import Button from '../common/Button'
 import Alert from '../common/Alert'
 import { useAuth } from '../../hooks/useAuth'
@@ -92,6 +92,7 @@ export default function Buddy() {
   const lastActivity = useRef(Date.now())
   const moodTimer = useRef(null)
   const [voiceOn, setVoiceOn] = useState(readVoicePreference)
+  const [speakingId, setSpeakingId] = useState(null) // which answer is being read aloud
   const tts = useSpeechSynthesis()
   const stt = useSpeechRecognition({ onFinal: (text) => send(text) })
   const shownMood = stt.listening ? 'listening' : tts.speaking ? 'talking' : mood
@@ -254,6 +255,11 @@ export default function Buddy() {
     })
   }
 
+  function speakMessage(message) {
+    setSpeakingId(message.id)
+    tts.speak(message.content)
+  }
+
   function toggleVoice() {
     setVoiceOn((value) => {
       try {
@@ -292,7 +298,7 @@ export default function Buddy() {
       write(SESSION_KEY, response.session.id)
       setMessages((current) => [...current.filter((item) => item.id !== pending.id), response.user_message, response.assistant_message])
       flashMood('happy', 2200)
-      if (voiceOn) tts.speak(response.assistant_message.content)
+      if (voiceOn) speakMessage(response.assistant_message)
     } catch (err) {
       setMessages((current) => current.filter((item) => item.id !== pending.id))
       setDraft(message)
@@ -327,7 +333,7 @@ export default function Buddy() {
             <BuddyCharacter mood={shownMood} look={look} className="relative size-11 shrink-0" />
             <div className="relative min-w-0 flex-1">
               <p className="font-display text-base font-bold leading-tight">Buddy</p>
-              <p className="flex items-center gap-1.5 text-xs text-white/60">
+              <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs text-white/60">
                 <span className={cn('size-1.5 rounded-full', sending ? 'animate-pulse bg-amber-300' : 'bg-emerald-400')} aria-hidden="true" />
                 {stt.listening ? 'Listening…' : sending ? 'Thinking…' : tts.speaking ? 'Speaking…' : 'Your job search buddy'}
               </p>
@@ -357,7 +363,7 @@ export default function Buddy() {
             </div>
           </header>
 
-          <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-canvas/60 p-4" aria-live="polite">
+          <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain bg-canvas/60 p-4" aria-live="polite">
             {messages.length === 0 && !sending ? (
               <div className="stagger flex flex-col items-center pt-2 text-center">
                 <BuddyCharacter mood={shownMood === 'idle' ? 'happy' : shownMood} look={look} className="size-24" />
@@ -379,38 +385,37 @@ export default function Buddy() {
                 </div>
               </div>
             ) : (
-              messages.map((message) => (
-                <div key={message.id} className={cn('flex animate-rise', message.role === 'user' ? 'justify-end' : 'justify-start')}>
-                  <div
-                    className={cn(
-                      'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
-                      message.role === 'user' ? 'rounded-br-md bg-primary-600 text-white' : 'rounded-bl-md border border-line bg-surface text-ink shadow-card',
-                      message.pending && 'opacity-70',
-                    )}
-                  >
-                    <span className="sr-only">{message.role === 'user' ? 'You said:' : 'Buddy said:'}</span>
-                    {message.role === 'user' ? (
-                      <p className="whitespace-pre-wrap">{message.content}</p>
-                    ) : (
-                      <>
-                        <FormattedText text={message.content} />
-                        <Citations citations={message.citations} />
-                        <AgentActions actions={message.actions} onChange={updateAction} />
-                        {tts.supported && (
-                          <button
-                            type="button"
-                            onClick={() => (tts.speaking ? tts.stop() : tts.speak(message.content))}
-                            className="focus-ring mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-primary-50 hover:text-primary-700"
-                          >
-                            {tts.speaking ? <Square aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-                            {tts.speaking ? 'Stop' : 'Listen'}
-                          </button>
-                        )}
-                      </>
-                    )}
+              messages.map((message) => {
+                const proposals = (message.actions ?? []).filter(isProposal)
+                return message.role === 'user' ? (
+                  <div key={message.id} className="flex animate-rise justify-end">
+                    <p className={cn('max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary-600 px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm shadow-primary-600/20', message.pending && 'opacity-70')}>
+                      <span className="sr-only">You said: </span>
+                      {message.content}
+                    </p>
                   </div>
-                </div>
-              ))
+                ) : (
+                  <div key={message.id} className="flex animate-rise items-start gap-2">
+                    <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-sidebar ring-2 ring-primary-100" aria-hidden="true">
+                      <BuddyCharacter mood={speakingId === message.id && tts.speaking ? 'talking' : 'idle'} className="size-6" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="w-fit max-w-full break-words rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-ink shadow-card">
+                        <span className="sr-only">Buddy said: </span>
+                        <FormattedText text={message.content} />
+                        {proposals.length > 0 && <AgentActions actions={proposals} onChange={updateAction} />}
+                      </div>
+                      <BuddyMessageFooter
+                        message={message}
+                        canSpeak={tts.supported}
+                        speaking={tts.speaking && speakingId === message.id}
+                        onSpeak={() => speakMessage(message)}
+                        onStop={tts.stop}
+                      />
+                    </div>
+                  </div>
+                )
+              })
             )}
             {sending && (
               <div className="flex animate-rise items-center gap-2" role="status">

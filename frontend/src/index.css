@@ -148,6 +148,7 @@ svg.lucide {
 .buddy-hop { animation: buddy-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .buddy-talk { transform-box: fill-box; transform-origin: center; animation: buddy-talk 0.32s ease-in-out infinite alternate; }
 .buddy-wave-ring { animation: buddy-ring 1.2s ease-out infinite; }
+.buddy-eq { height: 30%; animation: buddy-eq 0.8s ease-in-out infinite alternate; }
 .buddy-wave-hand { transform-origin: 70% 80%; animation: buddy-wave 0.9s ease-in-out 3; }
 
 @keyframes buddy-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
@@ -158,6 +159,7 @@ svg.lucide {
 @keyframes buddy-z { 0% { opacity: 0; transform: translate(0, 4px) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(6px, -10px) } }
 @keyframes buddy-talk { from { transform: scaleY(0.35) } to { transform: scaleY(1.25) } }
 @keyframes buddy-ring { 0% { opacity: 0 } 40% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes buddy-eq { from { height: 25% } to { height: 100% } }
 @keyframes buddy-hop { 0% { transform: translateY(0) scale(1) } 30% { transform: translateY(-14px) scale(1.04, 0.96) } 60% { transform: translateY(0) scale(1.06, 0.94) } 100% { transform: none } }
 
 /* Loading placeholder with a soft moving highlight. Usage: <div className="skeleton h-4 w-32" /> */

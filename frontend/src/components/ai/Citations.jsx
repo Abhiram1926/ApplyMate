@@ -19,7 +19,7 @@ export default function Citations({ citations, label = 'Sources' }) {
         {citations.map((citation) => {
           const Icon = citation.source_type === 'application' ? Briefcase : FileText
           return (
-            <li key={citation.label}>
+            <li key={citation.label} className="min-w-0 max-w-full">
               <Link
                 to={citationHref(citation)}
                 title={citation.snippet}
