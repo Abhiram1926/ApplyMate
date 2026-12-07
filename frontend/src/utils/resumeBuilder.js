@@ -13,20 +13,30 @@ export const TEMPLATES = [
 
 export const DRAFT_KEY = 'applymate.resumeDraft'
 
+/*
+  What a resume must have before it can be downloaded (see validateResume):
+    required: true      -> the section must be filled
+    oneOf: 'work'       -> at least ONE section of the group (experience OR projects), so freshers
+                           can show projects instead of jobs
+*/
 export const SECTIONS = [
   { id: 'personal', title: 'Personal information', required: true },
-  { id: 'summary', title: 'Professional summary' },
-  { id: 'experience', title: 'Work experience' },
-  { id: 'education', title: 'Education' },
-  { id: 'skills', title: 'Skills' },
-  { id: 'projects', title: 'Projects' },
+  { id: 'summary', title: 'Professional summary', required: true },
+  { id: 'experience', title: 'Work experience', oneOf: 'work', oneOfLabel: 'or projects' },
+  { id: 'education', title: 'Education', required: true },
+  { id: 'skills', title: 'Skills', required: true },
+  { id: 'projects', title: 'Projects', oneOf: 'work', oneOfLabel: 'or work experience' },
   { id: 'certifications', title: 'Certifications' },
 ]
+
+// Contact details a recruiter needs to reach you.
+export const REQUIRED_PERSONAL = ['fullName', 'email', 'phone', 'location']
 
 // Fields of the sections that can have several entries. Used by the form and by emptiness checks.
 export const REPEATABLE = {
   experience: {
     noun: 'experience',
+    required: ['role', 'company'],
     fields: [
       { key: 'role', label: 'Job title' },
       { key: 'company', label: 'Company' },
@@ -38,6 +48,7 @@ export const REPEATABLE = {
   },
   education: {
     noun: 'education',
+    required: ['degree', 'school'],
     fields: [
       { key: 'degree', label: 'Degree' },
       { key: 'school', label: 'College / university' },
@@ -48,6 +59,7 @@ export const REPEATABLE = {
   },
   projects: {
     noun: 'project',
+    required: ['name', 'details'],
     fields: [
       { key: 'name', label: 'Project name' },
       { key: 'tech', label: 'Technologies', placeholder: 'React, FastAPI, PostgreSQL' },
@@ -57,6 +69,7 @@ export const REPEATABLE = {
   },
   certifications: {
     noun: 'certification',
+    required: ['name'],
     fields: [
       { key: 'name', label: 'Certification' },
       { key: 'issuer', label: 'Issued by' },
@@ -121,17 +134,84 @@ export function parseBullets(value) {
     .filter(Boolean)
 }
 
+// An entry counts once its required fields are filled (a half-filled entry doesn't).
+export function completeItems(section, items) {
+  const required = REPEATABLE[section]?.required ?? []
+  return filledItems(items).filter((item) => required.every((key) => text(item[key])))
+}
+
 export function isSectionFilled(resume, id) {
   switch (id) {
     case 'personal':
-      return Boolean(text(resume.personal.fullName) && text(resume.personal.email))
+      return REQUIRED_PERSONAL.every((key) => text(resume.personal[key]))
     case 'summary':
       return Boolean(text(resume.summary))
     case 'skills':
       return parseSkills(resume.skills).length > 0
     default:
-      return filledItems(resume[id]).length > 0
+      return completeItems(id, resume[id]).length > 0
   }
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE = /^[+()\d\s-]{7,20}$/
+
+/*
+  Everything that must be fixed before the PDF can be downloaded:
+    fields   { personal: { email: 'message' }, items: { [entryId]: { company: 'message' } } }
+    missing  [{ section, message }]  one line per problem, in form order, for the summary list
+  ok is true when nothing is missing.
+*/
+export function validateResume(resume) {
+  const fields = { personal: {}, items: {}, sections: {} }
+  const missing = []
+  const add = (section, message) => missing.push({ section, message })
+
+  const personal = resume.personal
+  const labels = { fullName: 'Full name', email: 'Email', phone: 'Phone', location: 'City, country' }
+  for (const key of REQUIRED_PERSONAL) {
+    if (!text(personal[key])) fields.personal[key] = `${labels[key]} is required`
+  }
+  if (text(personal.email) && !EMAIL.test(text(personal.email))) fields.personal.email = 'Enter a valid email address'
+  if (text(personal.phone) && !PHONE.test(text(personal.phone))) fields.personal.phone = 'Enter a valid phone number'
+  const empty = REQUIRED_PERSONAL.filter((key) => !text(personal[key])).map((key) => (key === 'location' ? 'city' : labels[key].toLowerCase()))
+  const invalid = ['email', 'phone'].filter((key) => text(personal[key]) && fields.personal[key]).map((key) => `a valid ${key}`)
+  if (empty.length || invalid.length) add('personal', `Add ${[...empty, ...invalid].join(', ')}`)
+
+  if (!text(resume.summary)) {
+    fields.sections.summary = 'Write a short professional summary'
+    add('summary', 'Write 2 to 3 lines about yourself')
+  }
+
+  // Started entries must have their key fields.
+  for (const [section, config] of Object.entries(REPEATABLE)) {
+    filledItems(resume[section]).forEach((item, index) => {
+      const itemErrors = {}
+      for (const key of config.required) {
+        if (!text(item[key])) itemErrors[key] = `${config.fields.find((field) => field.key === key).label} is required`
+      }
+      if (Object.keys(itemErrors).length) {
+        fields.items[item.id] = itemErrors
+        add(section, `${config.noun[0].toUpperCase() + config.noun.slice(1)} ${index + 1}: ${Object.values(itemErrors).join(', ')}`)
+      }
+    })
+  }
+
+  if (completeItems('education', resume.education).length === 0 && !filledItems(resume.education).length) {
+    fields.sections.education = 'Add at least one education entry'
+    add('education', 'Add at least one education entry')
+  }
+  if (parseSkills(resume.skills).length === 0) {
+    fields.sections.skills = 'List at least one skill'
+    add('skills', 'List at least one skill')
+  }
+  if (!filledItems(resume.experience).length && !filledItems(resume.projects).length) {
+    fields.sections.experience = 'Add a job or internship, or a project below'
+    fields.sections.projects = 'Add a project, or a job or internship above'
+    add('experience', 'Add work experience or at least one project')
+  }
+
+  return { ok: missing.length === 0, fields, missing }
 }
 
 export function filledCount(resume) {
