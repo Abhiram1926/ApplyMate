@@ -148,6 +148,35 @@ class ChatMessageRead(ORMModel):
     actions: list[AgentActionRead] = []
 
 
+# ---------- writing drafts: cover letter, follow-up and thank-you emails ----------
+
+DraftKind = Literal["cover_letter", "follow_up_email", "thank_you_email"]
+DraftTone = Literal["professional", "friendly", "enthusiastic"]
+
+
+class WritingDraftRequest(CleanInput):
+    application_id: uuid.UUID
+    kind: DraftKind
+    resume_id: uuid.UUID | None = None  # default resume when omitted
+    tone: DraftTone = "professional"
+    recipient_name: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=1000)  # e.g. "Interviewed with Priya on Monday about the API design"
+
+
+class DraftRemoval(BaseModel):
+    item: str
+    reason: str
+
+
+class WritingDraftResponse(BaseModel):
+    kind: DraftKind
+    subject: str
+    body: str
+    removed: list[DraftRemoval]  # sentences our honesty check took out, with the reason
+    resume_title: str
+    total_tokens: int | None = None
+
+
 class AskRequest(CleanInput):
     question: str = Field(min_length=3, max_length=1000)
     source_types: list[Literal["resume", "application"]] | None = None

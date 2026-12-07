@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ApplyMate API",
-    "description": "REST API of ApplyMate, an AI job-application tracker (FastAPI + PostgreSQL/pgvector).\n\n1. Pick the environment (Local or Docker: http://localhost:8000/api/v1) or set {{baseUrl}}.\n2. Run the **Quick start (run me)** folder: it registers a throwaway account, logs in (the token is stored in {{accessToken}} automatically), exercises the main endpoints with tests and deletes everything again.\n3. Explore every endpoint in the other folders. They use the same token.\n\nGenerated from the OpenAPI schema (63 endpoints) by backend/scripts/build_postman_collection.py.",
+    "description": "REST API of ApplyMate, an AI job-application tracker (FastAPI + PostgreSQL/pgvector).\n\n1. Pick the environment (Local or Docker: http://localhost:8000/api/v1) or set {{baseUrl}}.\n2. Run the **Quick start (run me)** folder: it registers a throwaway account, logs in (the token is stored in {{accessToken}} automatically), exercises the main endpoints with tests and deletes everything again.\n3. Explore every endpoint in the other folders. They use the same token.\n\nGenerated from the OpenAPI schema (64 endpoints) by backend/scripts/build_postman_collection.py.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -1528,6 +1528,38 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"question\": \"text\",\n  \"answer\": \"text\",\n  \"role\": \"text\",\n  \"category\": \"job_description\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Writing Draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/writing-draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "writing-draft"
+              ]
+            },
+            "description": "A cover letter, follow-up email or thank-you email for one application, built only from the resume.\nSentences that claim skills or numbers the resume doesn't have are removed and listed in `removed`.\nNot stored: edit it and copy it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"kind\": \"cover_letter\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

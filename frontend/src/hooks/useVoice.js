@@ -81,7 +81,9 @@ export function useSpeechSynthesis() {
   return { supported, speaking, speak, stop }
 }
 
-export function useSpeechRecognition({ onFinal } = {}) {
+// continuous: keep listening through pauses until stop() is called (for long answers, e.g. the mock
+// interview). Otherwise the browser stops by itself after the first sentence (good for chat).
+export function useSpeechRecognition({ onFinal, continuous = false } = {}) {
   const supported = Boolean(Recognition())
   const [listening, setListening] = useState(false)
   const [transcript, setTranscript] = useState('')
@@ -101,7 +103,7 @@ export function useSpeechRecognition({ onFinal } = {}) {
     const recognition = new SpeechRecognition()
     recognition.lang = navigator.language || 'en-IN'
     recognition.interimResults = true
-    recognition.continuous = false
+    recognition.continuous = continuous
     finalRef.current = ''
     setTranscript('')
     setError('')
@@ -135,7 +137,7 @@ export function useSpeechRecognition({ onFinal } = {}) {
       recognitionRef.current = null
       setListening(false)
     }
-  }, [supported])
+  }, [supported, continuous])
 
   return { supported, listening, transcript, error, start, stop }
 }

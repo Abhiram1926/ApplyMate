@@ -106,6 +106,11 @@ class RewrittenBullet(BaseModel):
     reason: str = Field(description="Why this version fits the job description better")
 
 
+class WritingDraftAI(BaseModel):
+    subject: str = Field(description="Email subject line; empty string for a cover letter")
+    body: str = Field(description="The full text, with paragraphs separated by blank lines")
+
+
 class ResumeOptimizationAI(BaseModel):
     summary: str = Field(description="A 2-3 sentence professional summary built ONLY from facts in the resume, aimed at this job")
     bullets: list[RewrittenBullet] = Field(description="5-12 existing resume bullets rewritten for this job")

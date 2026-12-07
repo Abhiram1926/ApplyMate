@@ -169,3 +169,8 @@ Legend: [x] done and tested · [ ] to do · ⚠️ blocked
 - [x] `tests/test_postman_collection.py`: collection up to date, every endpoint present, Quick start replayed end to end
 - [x] CI `docker` job: builds the images, starts the stack, runs the Postman Quick start with Newman against the containers
 - [x] Company page: add-recruiter / website / notes shortcuts, delete rules explained up front, industry and location, frontend tests
+
+## Extra – Board drag and drop, mock interview, writing drafts
+- [x] Applications board: drag cards between status columns (mouse anywhere, touch by the grip handle), column highlight, auto-scroll, Esc cancels; the status menu stays as the keyboard way; moves are announced to screen readers
+- [x] Mock interview with Buddy (Interview Prep → "Mock interview"): 5/8/10 questions, level filter, unpractised first, Buddy reads questions aloud, answers by continuous voice or typing, per-answer AI feedback, summary with average score; answered questions are marked practised
+- [x] Writing drafts (`POST /ai/writing-draft`, application page → "Write with AI"): cover letter, follow-up and thank-you emails from the resume only; a sentence-level honesty check removes invented skills and numbers and shows what it removed; edit, copy or open in the email app (recruiter email from the Company page)

@@ -33,9 +33,11 @@ from app.schemas.ai import (
     InterviewPrepProgress,
     InterviewPrepRequest,
     InterviewQuestionsRequest,
+    WritingDraftRequest,
+    WritingDraftResponse,
 )
 from app.schemas.common import Page, Pagination
-from app.services.ai import agent_service, analysis_service, chat_service, interview_service, monitoring, rag_service
+from app.services.ai import agent_service, analysis_service, chat_service, interview_service, monitoring, rag_service, writing_service
 from app.services.ai.provider import AIProvider, get_ai_provider
 
 router = APIRouter(prefix="/ai", tags=["AI"], dependencies=[AIUsageTracking])  # monitoring: records any AI calls
@@ -98,6 +100,17 @@ def save_interview_progress(prep_id: uuid.UUID, progress: InterviewPrepProgress,
 @router.post("/evaluate-answer", response_model=AnalysisRead, dependencies=[AIRateLimit])
 def evaluate_answer(request: EvaluateAnswerRequest, user: CurrentUser, db: DbSession, provider: Provider):
     return _read(interview_service.evaluate_answer(db, user, provider, request), cached=False)
+
+
+# ---------- writing drafts ----------
+
+
+@router.post("/writing-draft", response_model=WritingDraftResponse, dependencies=[AIRateLimit])
+def writing_draft(request: WritingDraftRequest, user: CurrentUser, db: DbSession, provider: Provider):
+    """A cover letter, follow-up email or thank-you email for one application, built only from the resume.
+    Sentences that claim skills or numbers the resume doesn't have are removed and listed in `removed`.
+    Not stored: edit it and copy it."""
+    return writing_service.write_draft(db, user, provider, request)
 
 
 # ---------- RAG: ask my documents ----------

@@ -12,6 +12,7 @@ import StatusSelect from '../components/applications/StatusSelect'
 import ApplicationFormModal from '../components/applications/ApplicationFormModal'
 import InterviewsSection from '../components/applications/InterviewsSection'
 import SimilarApplications from '../components/applications/SimilarApplications'
+import WritingDraftsCard from '../components/ai/WritingDrafts'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { useToast } from '../hooks/useToast'
 import { deleteApplication, getApplication, updateApplicationStatus } from '../services/applicationsService'
@@ -126,6 +127,7 @@ export default function ApplicationDetailPage() {
             )}
           </CardBody>
         </Card>
+        <WritingDraftsCard application={application} />
         <SimilarApplications applicationId={application.id} />
         </div>
       </div>

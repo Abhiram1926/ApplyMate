@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, CheckCircle2, ChevronDown, Code2, FileText, FolderGit2,
-  GraduationCap, Lightbulb, ListChecks, MessageSquareText, RefreshCw, ScanSearch, Search, Send, Shuffle, Sparkles,
+  GraduationCap, Lightbulb, ListChecks, MessageSquareText, Mic, RefreshCw, ScanSearch, Search, Send, Shuffle, Sparkles,
   Target, Trash2, Users,
 } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
 import { Card, CardBody, CardHeader } from '../components/common/Card'
 import Button from '../components/common/Button'
+import MockInterview from '../components/interview/MockInterview'
 import Select from '../components/common/Select'
 import Textarea from '../components/common/Textarea'
 import Badge from '../components/common/Badge'
@@ -326,6 +327,7 @@ function PrepSet({ prep, onDeleted, onRegenerated }) {
   const [hidePracticed, setHidePracticed] = useState(false)
   const [openIds, setOpenIds] = useState(() => new Set())
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [mockOpen, setMockOpen] = useState(false)
   const regenerate = useCreatePrep(onRegenerated)
 
   const topics = useMemo(() => [...new Set(questions.map((q) => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [questions])
@@ -382,6 +384,9 @@ function PrepSet({ prep, onDeleted, onRegenerated }) {
                 New questions
               </Button>
             )}
+            <Button size="sm" leftIcon={Mic} onClick={() => setMockOpen(true)} disabled={questions.length === 0}>
+              Mock interview
+            </Button>
             <Button size="sm" variant="outline" leftIcon={Trash2} onClick={() => setDeleteOpen(true)}>
               Delete
             </Button>
@@ -466,6 +471,17 @@ function PrepSet({ prep, onDeleted, onRegenerated }) {
           )
         })
       )}
+
+      <MockInterview
+        open={mockOpen}
+        onClose={() => setMockOpen(false)}
+        questions={questions}
+        meta={result}
+        practiced={progress.practiced}
+        onPracticed={(id) => {
+          if (progress.tracked && !progress.practiced.has(id)) progress.togglePracticed(id)
+        }}
+      />
 
       <ConfirmDialog
         open={deleteOpen}

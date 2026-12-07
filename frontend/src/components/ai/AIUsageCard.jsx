@@ -17,6 +17,7 @@ const FEATURES = {
   'POST /ai/interview-questions': 'Interview questions',
   'POST /ai/interview-prep': 'Interview prep',
   'POST /ai/optimize-resume': 'Optimize resume',
+  'POST /ai/writing-draft': 'Writing drafts',
   'POST /ai/agent/actions/{action_id}/confirm': 'Career Assistant (action)',
   'POST /ai/evaluate-answer': 'Answer feedback',
   'POST /ai/ask': 'Ask my documents',

@@ -128,6 +128,25 @@ export async function evaluateAnswer({ question, answer, role, experienceLevel, 
   return data
 }
 
+// ---------- writing drafts ----------
+
+// kind: cover_letter | follow_up_email | thank_you_email. Not stored on the server: the user edits and copies it.
+export async function writeDraft({ applicationId, kind, tone = 'professional', recipientName, notes, resumeId }) {
+  const { data } = await withAIResilience(() => apiClient.post(
+    '/ai/writing-draft',
+    {
+      application_id: applicationId,
+      kind,
+      tone,
+      recipient_name: recipientName?.trim() || null,
+      notes: notes?.trim() || null,
+      resume_id: resumeId || null,
+    },
+    { timeout: AI_TIMEOUT },
+  ), { retry: false })
+  return data // { kind, subject, body, removed: [{ item, reason }], resume_title, total_tokens }
+}
+
 // ---------- career assistant chat ----------
 
 // The browser's IANA timezone ("Asia/Kolkata"), so the agent writes dates in the user's local time.
