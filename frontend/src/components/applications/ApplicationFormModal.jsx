@@ -140,7 +140,7 @@ export default function ApplicationFormModal({ open, onClose, application = null
     >
       <form id="application-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         {form.formError && <Alert className="sm:col-span-2">{form.formError}</Alert>}
-        <Input label="Company" required list={datalistId} autoComplete="off" {...field('companyName')} />
+        <Input label="Company" required list={datalistId} autoComplete="off" placeholder="e.g. Google" {...field('companyName')} />
         <datalist id={datalistId}>
           {companyNames.map((name) => <option key={name} value={name} />)}
         </datalist>

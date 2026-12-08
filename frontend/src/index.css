@@ -263,3 +263,9 @@ svg.lucide {
   }
   body { background: #fff !important; }
 }
+
+/* Fields with suggestions (<input list>, e.g. Company): no browser drop-down arrow. The suggestions
+   still appear while typing. Date inputs keep their calendar icon (they have no "list"). */
+input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
