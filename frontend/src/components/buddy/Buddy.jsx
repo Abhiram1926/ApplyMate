@@ -33,6 +33,7 @@ import { cn } from '../../utils/cn'
 const SESSION_KEY = 'applymate.buddySession'
 const VOICE_KEY = 'applymate.buddyVoice'
 const GREETED_KEY = 'applymate.buddyGreeted'
+const SAID_HELLO_KEY = 'applymate.buddySaidHello'
 const SLEEP_AFTER_MS = 60_000
 
 // "good morning" before noon, "good afternoon" until 5 pm, "good evening" after that (the user's own clock).
@@ -263,10 +264,16 @@ export default function Buddy() {
     if (drag.consumeDrag()) return // that "click" was the end of a drag
     setGreeting(false)
     lastActivity.current = Date.now()
-    setOpen((value) => {
-      if (!value) flashMood('happy', 1200)
-      return !value
-    })
+    if (!open) {
+      flashMood('happy', 1200)
+      // The first time Buddy is opened after logging in, he says hello out loud (if his voice is on).
+      // It must start here, inside the click: browsers block speech a page starts by itself.
+      if (voiceOn && tts.supported && !read(SAID_HELLO_KEY)) {
+        write(SAID_HELLO_KEY, '1')
+        tts.speak(`Hi ${firstName}, good ${timeOfDay()}! I'm Buddy. How can I help you today?`)
+      }
+    }
+    setOpen(!open)
   }
 
   function speakMessage(message) {

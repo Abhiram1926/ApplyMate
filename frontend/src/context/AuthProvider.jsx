@@ -21,7 +21,7 @@ export default function AuthProvider({ children }) {
     clearToken()
     // Buddy starts fresh for the next login: a new greeting and a new conversation.
     try {
-      ;['applymate.buddyGreeted', 'applymate.buddySession'].forEach((key) => window.sessionStorage.removeItem(key))
+      ;['applymate.buddyGreeted', 'applymate.buddySaidHello', 'applymate.buddySession'].forEach((key) => window.sessionStorage.removeItem(key))
     } catch {
       /* storage blocked: nothing saved anyway */
     }

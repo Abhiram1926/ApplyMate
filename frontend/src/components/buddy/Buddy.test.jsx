@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   window.sessionStorage.clear()
   window.sessionStorage.setItem('applymate.buddyGreeted', '1') // no greeting timers in tests
+  window.sessionStorage.setItem('applymate.buddySaidHello', '1') // the spoken hello has its own test
 })
 
 describe('Buddy', () => {
@@ -122,6 +123,25 @@ describe('Buddy', () => {
       delete window.speechSynthesis
       delete window.SpeechRecognition
       window.localStorage.clear()
+    })
+
+    it('says hello out loud the first time Buddy is opened after login, and only then', async () => {
+      window.sessionStorage.removeItem('applymate.buddySaidHello')
+      renderAt('/dashboard')
+      await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+      expect(spoken).toEqual([expect.stringMatching(/^Hi Alice, good (morning|afternoon|evening)! I'm Buddy\./)])
+
+      await userEvent.keyboard('{Escape}')
+      await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+      expect(spoken).toHaveLength(1) // not again until the next login
+    })
+
+    it('stays quiet on first open when the voice is muted', async () => {
+      window.sessionStorage.removeItem('applymate.buddySaidHello')
+      window.localStorage.setItem('applymate.buddyVoice', 'off')
+      renderAt('/dashboard')
+      await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
+      expect(spoken).toEqual([])
     })
 
     it('reads the answer aloud, without Markdown, and can be muted', async () => {
