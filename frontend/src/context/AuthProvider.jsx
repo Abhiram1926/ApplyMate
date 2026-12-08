@@ -19,6 +19,12 @@ export default function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     clearToken()
+    // Buddy starts fresh for the next login: a new greeting and a new conversation.
+    try {
+      ;['applymate.buddyGreeted', 'applymate.buddySession'].forEach((key) => window.sessionStorage.removeItem(key))
+    } catch {
+      /* storage blocked: nothing saved anyway */
+    }
     setUser(null)
     setStatus('anonymous')
   }, [])

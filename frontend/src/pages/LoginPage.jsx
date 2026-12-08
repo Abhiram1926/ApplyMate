@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { LogIn, UserPlus } from 'lucide-react'
 import Input from '../components/common/Input'
 import PasswordInput from '../components/common/PasswordInput'
@@ -16,15 +16,11 @@ const SCHEMA = {
 export default function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const form = useForm({ email: '', password: '' }, SCHEMA)
-
-  // Go back to the page the user originally wanted (set by ProtectedRoute), or the dashboard.
-  const redirectTo = location.state?.from?.pathname ?? '/dashboard'
 
   const onSubmit = form.handleSubmit(async (values) => {
     await login({ email: values.email.trim(), password: values.password })
-    navigate(redirectTo, { replace: true })
+    navigate('/dashboard', { replace: true }) // always start on the dashboard
   })
 
   return (

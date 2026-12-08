@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
-import Buddy from './Buddy'
+import Buddy, { timeOfDay } from './Buddy'
 import { TestProviders } from '../../test/testUtils'
 import * as aiService from '../../services/aiService'
 
@@ -31,13 +31,34 @@ beforeEach(() => {
 })
 
 describe('Buddy', () => {
+  it('says good morning, afternoon or evening by the clock', () => {
+    const at = (hour) => timeOfDay(new Date(2026, 11, 8, hour, 30))
+    expect([at(5), at(11), at(12), at(16), at(17), at(23), at(2)]).toEqual(['morning', 'morning', 'afternoon', 'afternoon', 'evening', 'evening', 'evening'])
+  })
+
+  it('greets once after login with the time of day, then not again', () => {
+    vi.useFakeTimers()
+    try {
+      window.sessionStorage.removeItem('applymate.buddyGreeted')
+      const { unmount } = renderAt('/dashboard')
+      act(() => vi.advanceTimersByTime(1600))
+      expect(screen.getByRole('status')).toHaveTextContent(new RegExp(`Hi Alice, good ${timeOfDay()}!`))
+      unmount()
+      renderAt('/applications') // another page, same login: no second greeting
+      act(() => vi.advanceTimersByTime(1600))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('opens a chat with suggestions for the current page and sends one', async () => {
     aiService.sendChatMessage.mockResolvedValue(REPLY)
     renderAt('/applications')
 
     await userEvent.click(screen.getByRole('button', { name: /open buddy/i }))
     const dialog = screen.getByRole('dialog', { name: /buddy/i })
-    expect(within(dialog).getByText(/hi alice/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/hi alice, good (morning|afternoon|evening)!/i)).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Which applications need a follow-up?' }))
     expect(await within(dialog).findByText('Acme has had no reply for 10 days.')).toBeInTheDocument()

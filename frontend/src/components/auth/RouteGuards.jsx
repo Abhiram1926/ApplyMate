@@ -25,21 +25,19 @@ export function ProtectedRoute() {
 
   if (status === 'loading') return <FullPageSpinner />
   if (status === 'anonymous') {
-    return location.pathname === '/' ? <Navigate to="/welcome" replace /> : <Navigate to="/login" replace state={{ from: location }} />
+    return location.pathname === '/' ? <Navigate to="/welcome" replace /> : <Navigate to="/login" replace />
   }
   return <Outlet />
 }
 
 /*
   GuestRoute: login/register pages. Already logged in -> leave.
-  It goes to the page remembered by ProtectedRoute (state.from), not always /dashboard.
-  This matters: right after a successful login this guard re-renders FIRST, so it decides
-  where the user lands.
+  Every login lands on the dashboard (never the page you were on when you logged out).
+  Right after a successful login this guard re-renders FIRST, so it decides where the user lands.
 */
 export function GuestRoute() {
   const { status } = useAuth()
-  const location = useLocation()
   if (status === 'loading') return <FullPageSpinner />
-  if (status === 'authenticated') return <Navigate to={location.state?.from?.pathname ?? '/dashboard'} replace />
+  if (status === 'authenticated') return <Navigate to="/dashboard" replace />
   return <Outlet />
 }

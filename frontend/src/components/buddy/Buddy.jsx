@@ -35,6 +35,14 @@ const VOICE_KEY = 'applymate.buddyVoice'
 const GREETED_KEY = 'applymate.buddyGreeted'
 const SLEEP_AFTER_MS = 60_000
 
+// "good morning" before noon, "good afternoon" until 5 pm, "good evening" after that (the user's own clock).
+export function timeOfDay(date = new Date()) {
+  const hour = date.getHours()
+  if (hour >= 5 && hour < 12) return 'morning'
+  if (hour >= 12 && hour < 17) return 'afternoon'
+  return 'evening'
+}
+
 const SUGGESTIONS = [
   { match: '/dashboard', items: ['What should I focus on this week?', 'Summarize my job search so far.'] },
   { match: '/applications', items: ['Which applications need a follow-up?', 'Remind me tomorrow at 10am to follow up on my latest application.'] },
@@ -114,7 +122,7 @@ export default function Buddy() {
     moodTimer.current = setTimeout(() => setMood('idle'), ms)
   }, [])
 
-  // Say hello once per browser session.
+  // Say hello once after each login (logging out resets it).
   useEffect(() => {
     if (hidden || read(GREETED_KEY)) return undefined
     const show = setTimeout(() => {
@@ -425,7 +433,8 @@ export default function Buddy() {
             {messages.length === 0 && !sending ? (
               <div className="stagger flex flex-col items-center pt-2 text-center">
                 <BuddyCharacter mood={shownMood === 'idle' ? 'happy' : shownMood} look={look} className="size-24" />
-                <h2 className="mt-2 font-display text-lg font-bold text-ink">Hi {firstName}! I&apos;m Buddy.</h2>
+                <h2 className="mt-2 font-display text-lg font-bold text-ink">Hi {firstName}, good {timeOfDay()}!</h2>
+                <p className="text-sm font-medium text-primary-700">I&apos;m Buddy, your job-search helper.</p>
                 <p className="mt-1 max-w-xs text-sm text-muted">
                   Ask me about your applications, resume, interviews or next steps. {stt.supported ? 'Type or tap the microphone and talk to me. ' : ''}If I suggest a change, you confirm it first.
                 </p>
@@ -545,7 +554,7 @@ export default function Buddy() {
           <button type="button" onClick={() => setGreeting(false)} aria-label="Dismiss" className="focus-ring absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-line bg-surface text-muted shadow-card hover:text-ink">
             <X className="size-3" aria-hidden="true" />
           </button>
-          <p className="flex items-center gap-1.5 font-semibold">Hi {firstName}! <Hand className="buddy-wave-hand text-amber-500" aria-hidden="true" /></p>
+          <p className="flex items-center gap-1.5 font-semibold">Hi {firstName}, good {timeOfDay()}! <Hand className="buddy-wave-hand text-amber-500" aria-hidden="true" /></p>
           <p className="mt-0.5 text-muted">I&apos;m Buddy. Ask me anything about your job search.</p>
           <p className="mt-1.5 text-xs text-muted/80">Tip: drag me anywhere on the screen.</p>
         </div>

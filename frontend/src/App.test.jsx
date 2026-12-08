@@ -61,7 +61,7 @@ describe('App routing', () => {
     expect(password).toHaveAttribute('type', 'password')
   })
 
-  it('logs in and returns to the page the user wanted', async () => {
+  it('always lands on the dashboard after logging in, even from another page', async () => {
     authService.login.mockResolvedValue({ access_token: 'new-token', user: TEST_USER })
     renderAppAt('/settings', { loggedIn: false })
 
@@ -69,7 +69,8 @@ describe('App routing', () => {
     await userEvent.type(screen.getByLabelText(/^password/i), 'secret123')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/i })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/dashboard')
     expect(window.sessionStorage.getItem('applymate.accessToken')).toBe('new-token')
   })
 
@@ -90,12 +91,16 @@ describe('App routing', () => {
     expect(window.location.pathname).toBe('/dashboard')
   })
 
-  it('logs out from the user menu', async () => {
+  it('logs out from the user menu, and Buddy greets again on the next login', async () => {
+    window.sessionStorage.setItem('applymate.buddyGreeted', '1')
+    window.sessionStorage.setItem('applymate.buddySession', 'old-chat')
     renderAppAt('/dashboard')
     await userEvent.click(await screen.findByRole('button', { name: /account menu/i }))
     await userEvent.click(screen.getByRole('menuitem', { name: /log out/i }))
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
     expect(window.sessionStorage.getItem('applymate.accessToken')).toBeNull()
+    expect(window.sessionStorage.getItem('applymate.buddyGreeted')).toBeNull()
+    expect(window.sessionStorage.getItem('applymate.buddySession')).toBeNull()
   })
 
   it('shows a not-found page for unknown URLs', async () => {
