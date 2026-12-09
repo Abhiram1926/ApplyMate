@@ -14,6 +14,7 @@ import logging
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("applymate")
@@ -78,6 +79,10 @@ class BadGatewayError(AppError):
     code = "bad_gateway"
 
 
+# OperationalError = the database is unreachable or went away (not a bug in a query).
+_CONNECTION_ERRORS = (OperationalError, InterfaceError)
+
+
 def error_body(code: str, message: str, details=None) -> dict:
     return {"error": {"code": code, "message": message, "details": details}}
 
@@ -108,6 +113,21 @@ def register_exception_handlers(app: FastAPI) -> None:
             content=error_body(codes.get(exc.status_code, "http_error"), str(exc.detail)),
             headers=getattr(exc, "headers", None),
         )
+
+    @app.exception_handler(DBAPIError)
+    async def handle_database_error(_: Request, exc: DBAPIError):
+        # The database could not be reached (network, DNS, it is restarting...): a clear 503 the
+        # browser can read. (The catch-all below answers without CORS headers, which the browser
+        # reports as "cannot reach the server" even though the API is running.)
+        if exc.connection_invalidated or isinstance(exc, _CONNECTION_ERRORS):
+            logger.error("Database unreachable: %s", str(exc.orig).splitlines()[0] if exc.orig else type(exc).__name__)
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content=error_body("database_unavailable", "Can't reach the database right now. Please try again in a moment."),
+                headers={"Retry-After": "5"},
+            )
+        logger.exception("Database error", exc_info=exc)
+        return JSONResponse(status_code=500, content=error_body("internal_error", "Something went wrong. Please try again."))
 
     @app.exception_handler(Exception)
     async def handle_unexpected(_: Request, exc: Exception):
