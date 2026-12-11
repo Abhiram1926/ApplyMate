@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `ApplyMate.postman_collection.json` | The collection: a scripted **Quick start** flow + every endpoint (63), grouped by area |
+| `ApplyMate.postman_collection.json` | The collection: a scripted **Quick start** flow + every endpoint (87), grouped by area |
 | `ApplyMate.local.postman_environment.json` | Environment with `baseUrl = http://localhost:8000/api/v1` (Docker or `uvicorn`) |
 
 ## Use it
@@ -15,7 +15,7 @@ All 14 steps should be green:
 
 | # | Request | Test |
 |---|---|---|
-| 1 | `GET /health` | 200, API and database are up |
+| 1 | `GET /health` | 200, `{status: "ok"}` (the public health check shows nothing else) |
 | 2 | `POST /auth/register` | 201, a fresh `postman.<time>@example.com` account every run |
 | 3 | `POST /auth/login` | 200, the token is stored in `{{accessToken}}` |
 | 4 | `GET /auth/me` | 200, it's the account we created |
@@ -31,6 +31,17 @@ All 14 steps should be green:
 The other folders (Authentication, Applications, Companies, Resumes, AI, Interviews, Reminders, Calendar,
 Dashboard, Semantic search) contain every endpoint with an example body. They all use the collection's
 Bearer auth (`{{accessToken}}`), so run step 3 first. Ids in URLs are variables such as `{{applicationId}}`.
+
+### Admin folder
+
+The **Admin** folder uses a separate token, `{{adminAccessToken}}`, because job-seeker tokens are refused by
+admin APIs (403). To use it:
+
+1. Create an administrator on the server: `python -m app.scripts.create_admin --email ... --name ...`
+   (see [docs/admin-portal.md](../docs/admin-portal.md)).
+2. Set the collection variables `adminEmail` and `adminPassword` in Postman (current value only, so the
+   password never ends up in an exported file).
+3. Run **Authentication → Admin login**: it saves `{{adminAccessToken}}`. Then run any Admin request.
 
 ## From the command line (Newman)
 

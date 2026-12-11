@@ -117,6 +117,8 @@ Steps:
    | `LOG_FORMAT` | `json` |
    | `ENABLE_API_DOCS` | `false` |
    | `AI_DAILY_TOKEN_LIMIT_PER_USER` | `200000` |
+   | `FRONTEND_URL` | the frontend URL, e.g. `https://<app>.vercel.app` (password-reset links point here) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` (secret), `SMTP_FROM` | optional: e-mail for "Forgot password". Without them, admins create reset links |
 
 3. Deploy, then open `https://<backend>.vercel.app/api/v1/health`.
 4. **Migrations:** run them from your computer against the production database:
@@ -124,7 +126,12 @@ Steps:
    cd backend
    $env:DATABASE_URL = "<Neon production URL>"; .venv\Scripts\alembic upgrade head; Remove-Item Env:DATABASE_URL
    ```
-5. Add the backend URL to the frontend CSP: `connect-src` in `frontend/vercel.json`.
+5. **First administrator** (once): run the `create_admin` command against the production database. The password is
+   typed in hidden; use an e-mail that is not a job-seeker account. See [admin-portal.md](admin-portal.md).
+   ```
+   $env:DATABASE_URL = "<Neon production URL>"; .venv\Scripts\python -m app.scripts.create_admin --email admin@yourdomain.com --name "Your Name"; Remove-Item Env:DATABASE_URL
+   ```
+6. Add the backend URL to the frontend CSP: `connect-src` in `frontend/vercel.json`.
 
 Logs: Vercel project → **Logs**. They're JSON lines with a `request_id`, the same as on Render.
 
@@ -145,30 +152,32 @@ cd backend
 .venv\Scripts\python scripts/smoke_test.py https://<service>.onrender.com --origin https://<app>.vercel.app
 ```
 It's read-only, and it checks:
-- health is 200, the database is reachable, pgvector is installed, AI is configured, production mode is on;
+- health is 200 with `{status: "ok"}` and reveals nothing else (details are admin-only);
 - the request-id, HSTS and nosniff headers;
-- protected routes return 401;
+- protected routes and admin APIs return 401;
 - `/docs` is hidden;
 - CORS allows your frontend and blocks other sites.
 
-It exits non-zero if any check fails. It was verified against a local production-mode server: 12/12 passed.
+It exits non-zero if any check fails.
 
 Then check by hand:
 - [ ] Register, log out, log in.
 - [ ] Create an application with a job description. Smart Search should find it, which proves embeddings and pgvector work.
 - [ ] Upload a resume, then download it.
 - [ ] Ask the Career Assistant to create a reminder, confirm it, and see it on the Calendar.
-- [ ] **System status** shows pgvector and AI as available, and **Your AI usage** shows the calls you just made.
+- [ ] Sign in at `/admin/login`: **System Status** shows every check working, and **AI Usage Analytics** shows the calls you just made.
+- [ ] A job-seeker account can't open `/admin/...` (it is sent back to its dashboard).
 - [ ] The browser console (F12) shows no CORS or CSP errors.
 
 ## 6. Monitoring
 | What | Where | How |
 |---|---|---|
-| Is it up? | Render health checks; System status page | `/api/v1/health`: database, pgvector, AI configured |
+| Is it up? | Hosting health checks; admin **System Status** | Public `/api/v1/health` is only `ok`/`degraded`; the admin page checks database, pgvector, auth, AI, frontend and e-mail |
+| API traffic and errors | Admin **API Monitoring** and **Error Logs** | `request_logs` (one row per request) and `system_logs`, pruned after `LOG_RETENTION_DAYS` |
 | What happened in request X? | Render → **Logs** | JSON logs, every line with `request_id`; the same id is in the `X-Request-ID` response header |
 | Slow or failing requests | Render logs | One line per request: method, path (no query string), status, `duration_ms`; 5xx logged as WARNING |
-| AI calls, tokens, latency, errors | `ai_usage_events` table; `GET /api/v1/ai/usage`; System status → **Your AI usage** | Recorded for every Gemini call, including failed ones. Log line `ai_call op=… model=… ok=… latency_ms=… tokens=…` |
-| AI cost guard | `AI_DAILY_TOKEN_LIMIT_PER_USER` | After the limit, AI endpoints return `429 ai_budget_exceeded` until midnight UTC |
+| AI calls, tokens, latency, errors | `ai_usage_events` table; admin **AI Usage Analytics** (`GET /api/v1/admin/ai-usage`) | Recorded for every Gemini call, including failed ones. Log line `ai_call op=… model=… ok=… latency_ms=… tokens=…` |
+| AI cost guard | `AI_DAILY_TOKEN_LIMIT_PER_USER`, or admin **Platform Settings** | After the limit, AI endpoints return `429 ai_budget_exceeded` until midnight UTC. Platform Settings can also pause AI for everyone |
 | Google-side quota | Google AI Studio → usage | The provider's own view, which includes requests from other apps using the same key |
 
 Useful SQL (Neon SQL editor, production branch):
@@ -198,6 +207,12 @@ What to watch:
 | `GEMINI_FALLBACK_MODEL` | backend | no | `gemini-3.5-flash`. Used only when `GEMINI_MODEL` is still overloaded (Google 5xx) after the retries; empty = no backup. Not used by the chat (its history is model-specific) |
 | `AI_DAILY_TOKEN_LIMIT_PER_USER` | backend | no | Default 300,000 (200,000 in `render.yaml`); `0` means unlimited |
 | `AI_RATE_LIMIT_PER_MINUTE`, `AUTH_RATE_LIMIT_PER_MINUTE` | backend | no | Per user / per IP |
+| `FRONTEND_URL` | backend | yes in production | The web app's URL: reset links point here; admin System Status checks it |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` / `REMEMBER_ME_EXPIRE_DAYS` | backend | no | Job-seeker sessions: 60 min / 30 days with remember me |
+| `ADMIN_TOKEN_EXPIRE_MINUTES` / `ADMIN_REMEMBER_ME_EXPIRE_HOURS` | backend | no | Admin sessions: 30 min / 8 h |
+| `PASSWORD_RESET_EXPIRE_MINUTES` | backend | no | Reset links: 30 min, single use |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` | backend | no | E-mail for "Forgot password" (TLS with certificate verification). Empty host = off |
+| `REQUEST_LOGGING_ENABLED` / `LOG_RETENTION_DAYS` | backend | no | API monitoring rows (default on) / pruning age (30 days) |
 | `LOG_FORMAT`, `LOG_LEVEL` | backend | no | `json` in production, `text` locally |
 | `ENABLE_API_DOCS` | backend | no | `false` hides `/docs`, `/redoc` and `/openapi.json` |
 | `VITE_API_BASE_URL` | frontend (build time) | yes | Public value |

@@ -88,6 +88,9 @@ class BadGatewayError(AppError):
 _CONNECTION_ERRORS = (OperationalError, InterfaceError)
 
 
+# What users see when something breaks on our side. Details go to the logs and the admin portal only.
+TEMPORARY_PROBLEM = "We are experiencing temporary technical difficulties. Please try again shortly."
+
 def error_body(code: str, message: str, details=None) -> dict:
     return {"error": {"code": code, "message": message, "details": details}}
 
@@ -128,11 +131,11 @@ def register_exception_handlers(app: FastAPI) -> None:
             logger.error("Database unreachable: %s", str(exc.orig).splitlines()[0] if exc.orig else type(exc).__name__)
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                content=error_body("database_unavailable", "Can't reach the database right now. Please try again in a moment."),
+                content=error_body("service_unavailable", TEMPORARY_PROBLEM),
                 headers={"Retry-After": "5"},
             )
         logger.exception("Database error", exc_info=exc)
-        return JSONResponse(status_code=500, content=error_body("internal_error", "Something went wrong. Please try again."))
+        return JSONResponse(status_code=500, content=error_body("internal_error", TEMPORARY_PROBLEM))
 
     @app.exception_handler(Exception)
     async def handle_unexpected(request: Request, exc: Exception):
@@ -144,4 +147,4 @@ def register_exception_handlers(app: FastAPI) -> None:
 
         route = getattr(request.scope.get("route"), "path", request.url.path)
         await run_in_threadpool(request_log.save_unhandled_error, request.app, route=route, error_type=type(exc).__name__, user_id=getattr(request.state, "user_id", None))
-        return JSONResponse(status_code=500, content=error_body("internal_error", "Something went wrong. Please try again."))
+        return JSONResponse(status_code=500, content=error_body("internal_error", TEMPORARY_PROBLEM))

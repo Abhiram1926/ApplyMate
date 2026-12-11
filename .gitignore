@@ -29,3 +29,6 @@ Thumbs.db
 
 # Personal files (never commit)
 Abhiram_Gandhi_Resume*
+
+# Source ZIPs made with git archive
+/ApplyMate*.zip

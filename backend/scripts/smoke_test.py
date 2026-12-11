@@ -39,16 +39,17 @@ def main() -> int:
         health = client.get(f"{api}/health")  # long timeout: may wake a sleeping free instance
         body = health.json() if health.headers.get("content-type", "").startswith("application/json") else {}
         check("health endpoint answers 200", health.status_code == 200, f"status {health.status_code}")
-        check("database reachable", body.get("database") == "ok", str(body.get("database")))
-        check("pgvector installed", body.get("pgvector") not in (None, "missing"), str(body.get("pgvector")))
-        check("AI configured", body.get("ai") == "configured", str(body.get("ai")))
-        check("running in production mode", body.get("environment") == "production", str(body.get("environment")))
+        check("database reachable", body.get("status") == "ok", str(body.get("status")))
+        # The public health check must not reveal infrastructure details (those are admin-only).
+        check("health reveals nothing else", set(body) == {"status"}, ", ".join(sorted(body)))
         check("request id header", bool(health.headers.get("x-request-id")))
         check("HSTS header", "max-age" in health.headers.get("strict-transport-security", ""))
         check("nosniff header", health.headers.get("x-content-type-options") == "nosniff")
 
         protected = client.get(f"{api}/applications")
         check("protected routes need a login", protected.status_code == 401, f"status {protected.status_code}")
+        admin = client.get(f"{api}/admin/dashboard")
+        check("admin APIs need an admin login", admin.status_code == 401, f"status {admin.status_code}")
 
         docs = client.get(args.base_url.rstrip("/") + "/docs")
         check("API docs hidden in production", docs.status_code == 404, f"status {docs.status_code}")

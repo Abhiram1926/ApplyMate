@@ -2,13 +2,17 @@
 
 **Your AI-powered job search companion.** Track every application, manage resumes, compare your resume with job descriptions using Google Gemini, practice interviews, schedule follow-ups, and see your real progress, all in one app.
 
-> Full stack portfolio project: React + FastAPI + PostgreSQL + Gemini. 172 backend and 94 frontend automated tests.
+> Full stack portfolio project: React + FastAPI + PostgreSQL + Gemini. 352 backend and 201 frontend automated tests.
+
+Two separate portals share one backend: the **user portal** for job seekers (`/login`) and the **admin portal**
+for administrators (`/admin/login`), with roles enforced on every API call. See [docs/admin-portal.md](docs/admin-portal.md).
 
 ## Features
 
 | Module | What you can do |
 |---|---|
-| **Accounts** | Register/login (Argon2 + JWT), profile with target role, change password, delete account and all data |
+| **Accounts** | Register (with password confirmation) and login (Argon2 + JWT), remember me, forgot/reset password, logout on every device, change password, delete account and all data |
+| **My Profile** | Headline, contact links, skills, education, experience and career preferences (roles, locations, work modes, salary, notice period) |
 | **Dashboard & analytics** | Totals, this month, shortlisted, interviews, offers, rejections, response rate (with its formula). Weekly, status and monthly charts with table views, all computed from your data in your timezone |
 | **Applications** | CRUD, search, status filter, sorting, pagination, Kanban board, detail page, quick status changes |
 | **Companies** | Company records, recruiter contacts, linked applications (created automatically from applications) |
@@ -18,6 +22,7 @@
 | **Interview Prep** | Questions by role, level and 8 categories (optionally tailored to a saved job), model answers, AI feedback on your answers |
 | **Career Assistant** | Chat with saved conversations and optional, minimal job-search context |
 | **Calendar** | Interviews, reminders and follow-up dates in a month view, timezone-aware |
+| **Admin portal** | Separate login and layout: platform dashboard, user management (activate, deactivate, reset link, delete), applications/resume/AI usage overviews, system status, API and database monitoring, error logs, reports with CSV export, platform settings |
 
 ## Tech stack
 
@@ -31,7 +36,7 @@
 | Tests | Pytest (real PostgreSQL, isolated schema), Vitest + React Testing Library |
 | Deploy | Vercel (frontend + API), Neon PostgreSQL with pgvector, GitHub Actions CI |
 | Containers | Docker (multi-stage images), Docker Compose (PostgreSQL + API + web) |
-| API testing | Postman collection (63 endpoints + scripted end-to-end flow), Newman in CI |
+| API testing | Postman collection (87 endpoints + scripted end-to-end flow), Newman in CI |
 
 ## Project structure
 
@@ -86,6 +91,7 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env                 # add GEMINI_API_KEY to enable AI features
 alembic upgrade head                   # create the tables
+python -m app.scripts.create_admin --email admin@example.com --name "Admin"   # optional: an administrator
 uvicorn app.main:app --reload          # http://localhost:8000/docs
 
 # Frontend (second terminal)
@@ -98,8 +104,8 @@ npm run dev                            # http://localhost:5173
 ## Tests
 
 ```bash
-cd backend  && .venv\Scripts\python -m pytest -q     # 172 tests (uses a separate pytest schema)
-cd frontend && npm test                               # 94 tests
+cd backend  && .venv\Scripts\python -m pytest -q     # 352 tests (uses TEST_DATABASE_URL, a separate pytest schema)
+cd frontend && npm test                               # 201 tests
 ```
 
 ## API testing with Postman
@@ -107,9 +113,10 @@ cd frontend && npm test                               # 94 tests
 Import [`postman/ApplyMate.postman_collection.json`](postman/) into Postman and run the **Quick start (run me)**
 folder: it registers a throwaway account, logs in (the token is saved automatically), creates an application,
 moves it to Interview, checks the company page and the dashboard, then deletes everything again, with a test on
-every step. All 63 endpoints are in the other folders. Details: [postman/README.md](postman/README.md).
+every step. All 87 endpoints are in the other folders (the **Admin** folder uses its own admin token). Details: [postman/README.md](postman/README.md).
 
 ## Documentation
+- [Admin and user portals](docs/admin-portal.md): first administrator, security model, password reset, admin pages
 - [Docker setup](docs/docker.md): images, compose services, how they talk to each other
 - [Architecture](docs/architecture.md): layers, request lifecycle, AI layer
 - [Database schema](docs/database-schema.md): ER diagram, constraints, indexes

@@ -70,6 +70,6 @@ def test_unreachable_database_is_a_clear_503_the_browser_can_read():
     origin = "http://localhost:5173"
     response = TestClient(app, raise_server_exceptions=False).get("/boom", headers={"Origin": origin})
     assert response.status_code == 503
-    assert response.json()["error"]["code"] == "database_unavailable"
+    assert response.json()["error"] == {"code": "service_unavailable", "message": "We are experiencing temporary technical difficulties. Please try again shortly.", "details": None}
     assert "getaddrinfo" not in response.text  # no internals sent to the browser
     assert response.headers.get("access-control-allow-origin") == origin

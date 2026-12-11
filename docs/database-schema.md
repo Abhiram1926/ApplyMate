@@ -30,7 +30,10 @@ erDiagram
         string full_name
         string password_hash
         bool is_active
-        string target_role }
+        string target_role
+        string role
+        int token_version
+        timestamptz last_seen_at }
     companies { uuid id PK
         uuid user_id FK
         string name "unique per user, case-insensitive"
@@ -138,6 +141,21 @@ Requires the `vector` extension (`CREATE EXTENSION vector`, done by the migratio
 | `ix_interviews_scheduled_at`, `ix_reminders_due_at` | Fast "upcoming events" queries |
 | `ix_ai_analyses_user_type_hash` | Fast lookup of an identical earlier AI analysis (avoids paying twice) |
 | Index on every `user_id` FK | Every query is filtered by owner, so this index is used constantly |
+
+## Roles, profiles and the admin portal (migration `c5e8a1f2d7b4`)
+
+Additive only: existing rows are kept, and every existing account becomes `role = 'user'`.
+
+| Table / column | Purpose |
+|---|---|
+| `users.role` | `user` (job seeker) or `admin`; CHECK constraint `role_valid`, indexed |
+| `users.token_version` | Increased on logout, password change/reset and deactivation; tokens with an older version are refused |
+| `users.last_seen_at` | Last authenticated request (written at most once an hour) for the admin user list |
+| `user_profiles` | One row per user (PK = FK, CASCADE): headline, contact links, summary, `skills`/`education`/`experience` (JSONB lists), `preferences` (JSONB) |
+| `platform_settings` | Key → JSONB value set by admins (`registration_open`, `ai_features_enabled`, `ai_daily_token_limit_per_user`, `user_announcement`) |
+| `request_logs` | One row per API request: method, route template, status, duration, user id. No bodies, queries or path ids. Pruned after `LOG_RETENTION_DAYS` |
+| `system_logs` | Auth failures, unhandled errors and admin actions (category, level, event, message, JSONB details). Never secrets |
+| `password_reset_tokens` | SHA-256 hash of the one-time secret (UNIQUE), expiry, used time, whether an admin created it; CASCADE with the user |
 
 ## Design decisions
 - **UUID primary keys:** not guessable and don't reveal row counts.
