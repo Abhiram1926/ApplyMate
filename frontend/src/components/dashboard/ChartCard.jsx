@@ -50,7 +50,7 @@ export default function ChartCard({ title, description, columns, rows, children,
             </table>
           </div>
         ) : (
-          <div className={cn('h-full', chartClassName)}>{children}</div>
+          <div className={chartClassName}>{children}</div>
         )}
       </div>
     </Card>

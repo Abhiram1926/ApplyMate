@@ -19,6 +19,7 @@ export default function AdminLayout() {
   const menuButtonRef = useRef(null)
   const closeButtonRef = useRef(null)
   const page = findAdminPage(pathname)
+  const { user } = useAuth()
 
   useEffect(() => {
     if (!drawerOpen) return undefined
@@ -82,9 +83,16 @@ export default function AdminLayout() {
               )}
             </ol>
           </nav>
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-amber-200">
-            <ShieldCheck className="size-3.5" aria-hidden="true" /> Administrator
-          </span>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-amber-200 shadow-sm">
+              <ShieldCheck className="size-3.5" aria-hidden="true" /> Administrator
+            </span>
+            {user && (
+              <span title={user.email} className="hidden size-9 place-items-center rounded-full bg-gradient-to-br from-primary-500 to-secondary-600 text-xs font-semibold text-white ring-2 ring-white shadow-sm sm:grid" aria-hidden="true">
+                {initials(user.full_name)}
+              </span>
+            )}
+          </div>
         </header>
 
         <main id="admin-content" tabIndex={-1} className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-16 pt-6 outline-none sm:px-6 lg:px-8 lg:pt-8">
@@ -113,7 +121,7 @@ function AdminSidebar({ onNavigate }) {
   }
 
   return (
-    <div className="selection-on-dark flex h-full flex-col bg-[#0b1020] text-white">
+    <div className="selection-on-dark flex h-full flex-col bg-gradient-to-b from-[#0b1020] via-[#0e1430] to-[#0b1020] text-white">
       <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-5">
         <BrandMark />
         <span className="rounded-md bg-amber-300/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">Admin</span>
@@ -132,7 +140,7 @@ function AdminSidebar({ onNavigate }) {
                     className={({ isActive }) =>
                       cn(
                         'focus-ring group relative flex items-center gap-3 rounded-lg px-3 py-[7px] text-[13.5px] font-medium transition-colors',
-                        isActive ? 'bg-white/[0.09] text-white' : 'text-white/60 hover:bg-white/[0.05] hover:text-white',
+                        isActive ? 'bg-gradient-to-r from-amber-300/[0.12] to-white/[0.04] text-white ring-1 ring-inset ring-white/[0.06]' : 'text-white/60 hover:bg-white/[0.05] hover:text-white',
                       )
                     }
                   >

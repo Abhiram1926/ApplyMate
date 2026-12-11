@@ -122,7 +122,7 @@ export function ApplicationsTrendChart({ data, className }) {
       className={className}
       title="Applications over time"
       description={`${thisWeek} this week · ${average.toFixed(1)} per week on average (last 12 weeks)`}
-      chartClassName="min-h-64"
+      chartClassName="h-full min-h-64"
       columns={[{ key: 'week_start', header: 'Week of', format: shortDate }, { key: 'applications', header: 'Applications' }]}
       rows={data}
     >
