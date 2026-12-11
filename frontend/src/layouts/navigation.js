@@ -8,7 +8,6 @@ import {
   FileText,
   LayoutDashboard,
   MessagesSquare,
-  Palette,
   Settings,
   ScanSearch,
   Sparkles,
@@ -54,7 +53,6 @@ export const NAV_SECTIONS = [
     items: [
       { label: 'My Profile', to: '/profile', icon: UserRound },
       { label: 'Settings', to: '/settings', icon: Settings },
-      { label: 'UI kit', to: '/ui-kit', icon: Palette, devOnly: true },
     ],
   },
 ]

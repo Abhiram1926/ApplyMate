@@ -47,8 +47,6 @@ const AdminLogsPage = lazy(() => import('./pages/admin/AdminLogsPage'))
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'))
 const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage'))
-// Dev-only page: in production builds DEV is false, so the bundler removes this import entirely.
-const UiKitPage = import.meta.env.DEV ? lazy(() => import('./pages/UiKitPage')) : null
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 /*
@@ -118,7 +116,6 @@ export default function App() {
                 <Route path="ai/search" element={<SmartSearchPage />} />
                 <Route path="profile" element={<ProfilePage />} />
                 <Route path="settings" element={<SettingsPage />} />
-                {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

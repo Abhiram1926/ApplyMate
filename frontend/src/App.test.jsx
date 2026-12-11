@@ -162,10 +162,8 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('UI kit form shows validation errors when submitted empty', async () => {
+  it('has no UI kit page', async () => {
     renderAppAt('/ui-kit')
-    await userEvent.click(await screen.findByRole('button', { name: 'Validate form' }))
-    expect(screen.getByLabelText(/full name/i)).toHaveAccessibleDescription('Name is required')
-    expect(screen.getByLabelText(/^status/i)).toHaveAccessibleDescription('Choose a status')
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 })

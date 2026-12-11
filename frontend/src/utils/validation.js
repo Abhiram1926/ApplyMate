@@ -1,6 +1,6 @@
 /*
   Small, dependency-free form validation helpers.
-  Reused by every form (UI kit now, login/register in Phase 5, application form in Phase 6).
+  Reused by every form (login, register, application forms…).
 
   Usage:
     const errors = validate(values, {
