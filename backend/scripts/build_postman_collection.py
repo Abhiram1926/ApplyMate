@@ -92,11 +92,9 @@ def quick_start() -> dict:
         request(
             "1. Health check", "get", "/health", auth=False,
             tests=status_test(200) + js('pm.test("API and database are up", () => {',
-                                        '  const body = pm.response.json();',
-                                        '  pm.expect(body.status).to.eql("ok");',
-                                        '  pm.expect(body.database).to.eql("ok");',
+                                        '  pm.expect(pm.response.json().status).to.eql("ok");',
                                         '});'),
-            description="No login needed. Confirms the API can reach PostgreSQL.",
+            description="No login needed. Public, so it only says ok/degraded; details are in GET /admin/system-status.",
         ),
         request(
             "2. Register a throwaway account", "post", "/auth/register", auth=False,
@@ -264,6 +262,9 @@ def reference_folders(spec: dict) -> tuple[list[dict], set[str]]:
             }
             if not operation.get("security"):
                 req["auth"] = {"type": "noauth"}
+            if tag == "Admin":
+                # Admin APIs need an ADMIN token: run "Admin login" (Authentication folder) first.
+                req["auth"] = {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminAccessToken}}", "type": "string"}]}
             content = operation.get("requestBody", {}).get("content", {})
             if "application/json" in content:
                 req["body"] = json_body(example(content["application/json"]["schema"], components) or {})
@@ -278,7 +279,14 @@ def reference_folders(spec: dict) -> tuple[list[dict], set[str]]:
                         for name, prop in form.get("properties", {}).items()
                     ],
                 }
-            folders.setdefault(tag, []).append({"name": operation.get("summary") or f"{method.upper()} {pm_path}", "request": req})
+            entry = {"name": operation.get("summary") or f"{method.upper()} {pm_path}", "request": req}
+            if path.endswith("/auth/admin/login"):
+                req["body"] = json_body({"email": "{{adminEmail}}", "password": "{{adminPassword}}", "remember_me": False})
+                entry["event"] = [event("test", js(
+                    "// Saves the admin token used by every request in the Admin folder.",
+                    'if (pm.response.code === 200) pm.collectionVariables.set("adminAccessToken", pm.response.json().access_token);',
+                ))]
+            folders.setdefault(tag, []).append(entry)
     return [{"name": tag, "item": items} for tag, items in folders.items()], extra_variables
 
 
@@ -291,6 +299,9 @@ def build() -> tuple[dict, dict]:
     variables = [
         {"key": "baseUrl", "value": "http://localhost:8000/api/v1"},
         {"key": "accessToken", "value": ""},
+        {"key": "adminAccessToken", "value": ""},
+        {"key": "adminEmail", "value": ""},
+        {"key": "adminPassword", "value": ""},
         {"key": "email", "value": ""},
         {"key": "password", "value": "Postman-Test-123"},
         {"key": "applicationId", "value": ""},

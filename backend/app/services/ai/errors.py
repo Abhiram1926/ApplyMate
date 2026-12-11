@@ -7,7 +7,8 @@ class AINotConfiguredError(ServiceUnavailableError):
     code = "ai_not_configured"
 
     def __init__(self):
-        super().__init__("AI features are not configured. Add GEMINI_API_KEY to backend/.env and restart the server.")
+        # Users see a friendly message; admins see "AI service: Not configured" in System status.
+        super().__init__("AI features aren't available right now. Please try again later.")
 
 
 class AIRateLimitedError(RateLimitError):

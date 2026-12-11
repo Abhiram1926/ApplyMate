@@ -30,9 +30,7 @@ def test_health_returns_200_when_database_is_reachable(client, monkeypatch):
     response = client.get("/api/v1/health")
 
     assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "ok"
-    assert body["database"] == "ok"
+    assert response.json() == {"status": "ok"}  # public: no infrastructure details
 
 
 def test_health_returns_503_when_database_is_down(client, monkeypatch):
@@ -41,10 +39,7 @@ def test_health_returns_503_when_database_is_down(client, monkeypatch):
     response = client.get("/api/v1/health")
 
     assert response.status_code == 503
-    body = response.json()
-    assert body["status"] == "degraded"
-    assert body["api"] == "ok"
-    assert body["database"] == "unreachable"
+    assert response.json() == {"status": "degraded"}
 
 
 def test_cors_allows_frontend_origin(client, monkeypatch):

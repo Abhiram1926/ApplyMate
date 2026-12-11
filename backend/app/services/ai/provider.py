@@ -341,9 +341,9 @@ def translate_api_error(exc) -> Exception:
     if code == 429:
         return AIRateLimitedError()
     if code in (401, 403):
-        return AIUnavailableError("The AI service rejected the API key. Check GEMINI_API_KEY.")
+        return AIUnavailableError("AI features aren't available right now. Please try again later.")  # details are in the server log (never shown to users)
     if code == 404:
-        return AIUnavailableError("The configured AI model is not available. Check GEMINI_MODEL.")
+        return AIUnavailableError("AI features aren't available right now. Please try again later.")
     if code == 400:
         return AIUnavailableError("The AI service could not process this request. Try shortening the text.")
     if code in (500, 502, 503, 504):
@@ -360,9 +360,8 @@ def get_ai_provider() -> AIProvider:
     """FastAPI dependency. Tests override it with a fake provider."""
     settings = get_settings()
     if settings.GEMINI_API_KEY and not settings.gemini_key_valid:
-        raise AIUnavailableError(
-            "GEMINI_API_KEY contains characters that are not allowed (often an invisible character copied with it). Paste the key again."
-        )
+        logger.error("GEMINI_API_KEY contains characters that are not allowed (often an invisible character copied with it)")
+        raise AIUnavailableError("AI features aren't available right now. Please try again later.")
     if not settings.GEMINI_API_KEY:
         raise AINotConfiguredError()
     return _cached_provider(

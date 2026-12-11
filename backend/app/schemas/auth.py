@@ -8,7 +8,7 @@ hash can never accidentally be sent to the browser.
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.schemas.common import ORMModel
 
@@ -20,9 +20,13 @@ def _check_password_strength(password: str) -> str:
 
 
 class RegisterRequest(BaseModel):
+    """There is deliberately NO role field: every self-registered account is a job seeker.
+    (Extra fields such as "role" are ignored by Pydantic, so they can't sneak in.)"""
+
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=120)
     password: str = Field(min_length=8, max_length=128)
+    confirm_password: str | None = Field(default=None, max_length=128)
 
     @field_validator("full_name")
     @classmethod
@@ -37,10 +41,35 @@ class RegisterRequest(BaseModel):
     def strong_password(cls, value: str) -> str:
         return _check_password_strength(value)
 
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.confirm_password is not None and self.confirm_password != self.password:
+            raise ValueError("Passwords do not match")
+        return self
+
 
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+    remember_me: bool = False
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        return _check_password_strength(value)
+
+
+class MessageResponse(BaseModel):
+    message: str
 
 
 class UserRead(ORMModel):
@@ -48,6 +77,7 @@ class UserRead(ORMModel):
     email: str
     full_name: str
     target_role: str | None
+    role: str  # "user" or "admin": for the UI only; the server re-checks it on every request
     created_at: datetime
 
 

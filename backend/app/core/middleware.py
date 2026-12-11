@@ -14,6 +14,7 @@ import re
 import time
 import uuid
 
+from app.core.config import get_settings
 from app.core.errors import error_body
 from app.core.logging import request_id_var
 
@@ -154,4 +155,22 @@ class RequestContextMiddleware:
                 scope.get("method"), path, status_code, duration_ms,
                 extra={"method": scope.get("method"), "path": path, "status": status_code, "duration_ms": duration_ms},
             )
+            route = scope.get("route")
+            if path.startswith("/api/") and scope.get("method") != "OPTIONS" and not path.endswith("/health"):
+                # The route TEMPLATE (/applications/{application_id}), never the real path with ids.
+                template = getattr(route, "path", None)
+                route_name = f"{get_settings().API_V1_PREFIX}{template}" if template else "(unknown route)"
+                user_id = (scope.get("state") or {}).get("user_id")
+                try:
+                    from fastapi.concurrency import run_in_threadpool
+
+                    from app.services import request_log
+
+                    await run_in_threadpool(
+                        request_log.save_request, scope["app"],
+                        method=scope.get("method", ""), route=route_name, status_code=status_code, duration_ms=duration_ms, user_id=user_id,
+                    )
+                except Exception:  # pragma: no cover - never break the response
+                    _request_logger.warning("request log failed", exc_info=True)
             request_id_var.reset(token)
+

@@ -49,6 +49,11 @@ class AuthenticationError(AppError):
         super().__init__(message, headers={"WWW-Authenticate": "Bearer"}, **kwargs)
 
 
+class ForbiddenError(AppError):
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "forbidden"
+
+
 class ValidationAppError(AppError):
     status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
     code = "validation_error"
@@ -130,7 +135,13 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(status_code=500, content=error_body("internal_error", "Something went wrong. Please try again."))
 
     @app.exception_handler(Exception)
-    async def handle_unexpected(_: Request, exc: Exception):
+    async def handle_unexpected(request: Request, exc: Exception):
         # Log the full error for us; NEVER send stack traces or internals to the client.
         logger.exception("Unhandled error", exc_info=exc)
+        from fastapi.concurrency import run_in_threadpool
+
+        from app.services import request_log
+
+        route = getattr(request.scope.get("route"), "path", request.url.path)
+        await run_in_threadpool(request_log.save_unhandled_error, request.app, route=route, error_type=type(exc).__name__, user_id=getattr(request.state, "user_id", None))
         return JSONResponse(status_code=500, content=error_body("internal_error", "Something went wrong. Please try again."))

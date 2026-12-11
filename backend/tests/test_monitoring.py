@@ -120,13 +120,11 @@ def test_budget_is_per_user_and_can_be_disabled(client, auth_headers, other_auth
 # ---------- usage summary ----------
 
 
-def test_usage_summary(client, auth_headers, other_auth_headers, fake_ai, db_session):
+def test_usage_summary(client, auth_headers, admin_headers, fake_ai, db_session):
     client.post(f"{AI}/chat", headers=auth_headers, json={"message": "one", "use_documents": False})
     fake_ai.text_responses.append(AIUnavailableError())
     client.post(f"{AI}/chat", headers=auth_headers, json={"message": "two", "use_documents": False})
-    add_usage(db_session, "bob@example.com", 5000)  # someone else's usage must not appear
-
-    body = client.get(f"{AI}/usage", headers=auth_headers).json()
+    body = client.get("/api/v1/admin/ai-usage", headers=admin_headers).json()
     assert body["totals"]["calls"] == 2 and body["totals"]["errors"] == 1
     assert body["totals"]["error_rate"] == 0.5
     assert body["totals"]["total_tokens"] == 60 and body["tokens_today"] == 60
@@ -137,10 +135,10 @@ def test_usage_summary(client, auth_headers, other_auth_headers, fake_ai, db_ses
     assert body["daily_token_limit"] == get_settings().AI_DAILY_TOKEN_LIMIT_PER_USER
 
 
-def test_usage_summary_when_empty_and_validation(client, auth_headers):
-    body = client.get(f"{AI}/usage", headers=auth_headers).json()
+def test_usage_summary_when_empty_and_validation(client, admin_headers):
+    body = client.get("/api/v1/admin/ai-usage", headers=admin_headers).json()
     assert body["totals"] == {"calls": 0, "errors": 0, "error_rate": None, "total_tokens": 0, "avg_latency_ms": None, "p95_latency_ms": None}
-    assert client.get(f"{AI}/usage", headers=auth_headers, params={"days": 365}).status_code == 422
+    assert client.get("/api/v1/admin/ai-usage", headers=admin_headers, params={"days": 365}).status_code == 422
 
 
 # ---------- request ids, logs, health ----------
@@ -174,10 +172,14 @@ def test_json_log_format():
     assert entry["message"] == "hello world" and entry["request_id"] == "req-123" and entry["level"] == "INFO"
 
 
-def test_health_reports_pgvector_and_ai(client):
-    body = client.get("/api/v1/health").json()
-    assert body["pgvector"] not in (None, "missing")  # the test database has the extension
-    assert body["ai"] == "not_configured"  # tests never use a real key
+def test_public_health_reveals_nothing_and_admins_see_the_details(client, admin_headers, monkeypatch):
+    assert client.get("/api/v1/health").json() == {"status": "ok"}  # no database / AI / environment details
+    from app.services import admin_service
+
+    monkeypatch.setattr(admin_service.httpx, "get", lambda *a, **k: type("R", (), {"status_code": 200})())
+    checks = client.get("/api/v1/admin/system-status", headers=admin_headers).json()["checks"]
+    assert checks["pgvector"]["ok"]  # the test database has the extension
+    assert checks["ai_service"]["detail"] == "Not configured"  # tests never use a real key
 
 
 def test_unexpected_provider_errors_record_the_cause_class():
@@ -224,12 +226,11 @@ def test_gemini_client_receives_the_tls_settings(monkeypatch):
     assert gemini._client._api_client._http_options.client_args["verify"] is not None
 
 
-def test_invalid_gemini_key_is_reported_clearly(client, monkeypatch):
+def test_invalid_gemini_key_gives_users_a_friendly_error(client, monkeypatch):
     from app.services.ai.provider import get_ai_provider
 
     monkeypatch.setattr(get_settings(), "GEMINI_API_KEY", "AIza–broken")
-    assert client.get("/api/v1/health").json()["ai"] == "invalid_key"
-    with pytest.raises(AIUnavailableError, match="Paste the key again"):
+    with pytest.raises(AIUnavailableError, match="aren't available right now"):  # users get no configuration hints
         get_ai_provider()
 
 

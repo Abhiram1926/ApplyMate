@@ -44,6 +44,21 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = DEV_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    # "Remember me" on the user login keeps you signed in this long (stored in localStorage).
+    REMEMBER_ME_EXPIRE_DAYS: int = 30
+    # Admin sessions are shorter: 30 minutes, or 8 hours with "Remember me".
+    ADMIN_TOKEN_EXPIRE_MINUTES: int = 30
+    ADMIN_REMEMBER_ME_EXPIRE_HOURS: int = 8
+    # Password-reset links: how long they work, and the page that opens them.
+    PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    FRONTEND_URL: str = "http://localhost:5173"
+    # Optional e-mail for password-reset links. Empty SMTP_HOST = no e-mail (admins create links instead).
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM: str | None = None
+    SMTP_USE_TLS: bool = True
 
     # --- Limits ---
     MAX_REQUEST_BODY_BYTES: int = 6 * 1024 * 1024  # whole request (multipart overhead included)
@@ -69,6 +84,8 @@ class Settings(BaseSettings):
     AI_DAILY_TOKEN_LIMIT_PER_USER: int = 300_000
 
     # --- Logging ---
+    REQUEST_LOGGING_ENABLED: bool = True  # one row per API request in request_logs (admin API Monitoring)
+    LOG_RETENTION_DAYS: int = 30  # request_logs and system_logs older than this are pruned
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "text"  # "text" for humans (development), "json" for log platforms (production)
 

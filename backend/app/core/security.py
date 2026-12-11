@@ -16,7 +16,10 @@ HMAC made with JWT_SECRET_KEY, so anyone can READ a token but nobody without the
 secret can FORGE or MODIFY one. Never put secrets inside a JWT payload.
 """
 
+import hashlib
+import secrets
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -48,14 +51,35 @@ def password_needs_rehash(password_hash: str) -> bool:
     return _password_hasher.check_needs_rehash(password_hash)
 
 
-def create_access_token(user_id: uuid.UUID) -> tuple[str, int]:
-    """Returns (token, expires_in_seconds)."""
+@dataclass(frozen=True)
+class TokenClaims:
+    user_id: uuid.UUID
+    scope: str  # "user" or "admin": which portal issued the token
+    version: int  # must equal users.token_version, else the token was revoked (logout etc.)
+
+
+def token_lifetime(scope: str, remember: bool) -> timedelta:
+    settings = get_settings()
+    if scope == "admin":
+        return timedelta(hours=settings.ADMIN_REMEMBER_ME_EXPIRE_HOURS) if remember else timedelta(minutes=settings.ADMIN_TOKEN_EXPIRE_MINUTES)
+    return timedelta(days=settings.REMEMBER_ME_EXPIRE_DAYS) if remember else timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+
+
+def create_access_token(user_id: uuid.UUID, *, scope: str = "user", version: int = 0, remember: bool = False) -> tuple[str, int]:
+    """Returns (token, expires_in_seconds).
+
+    The role is NOT trusted from the token: every request reloads the user and checks
+    users.role. `scope` only says which login page issued it, so an admin token can't be used
+    on user APIs and a user token can never reach admin APIs, even if the role changed.
+    """
     settings = get_settings()
     now = datetime.now(UTC)
-    expires_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    expires_delta = token_lifetime(scope, remember)
     payload = {
         "sub": str(user_id),  # "subject": who this token is about
         "type": "access",
+        "scope": scope,
+        "ver": version,
         "iat": now,  # issued at
         "exp": now + expires_delta,  # PyJWT rejects the token automatically after this
     }
@@ -63,8 +87,8 @@ def create_access_token(user_id: uuid.UUID) -> tuple[str, int]:
     return token, int(expires_delta.total_seconds())
 
 
-def decode_access_token(token: str) -> uuid.UUID | None:
-    """Returns the user id, or None if the token is invalid, expired or tampered with."""
+def decode_token_claims(token: str) -> TokenClaims | None:
+    """The token's claims, or None if it is invalid, expired or tampered with."""
     settings = get_settings()
     try:
         payload = jwt.decode(
@@ -75,6 +99,24 @@ def decode_access_token(token: str) -> uuid.UUID | None:
         )
         if payload.get("type") != "access":
             return None
-        return uuid.UUID(payload["sub"])
-    except (jwt.PyJWTError, ValueError):
+        scope = payload.get("scope", "user")
+        if scope not in ("user", "admin"):
+            return None
+        return TokenClaims(user_id=uuid.UUID(payload["sub"]), scope=scope, version=int(payload.get("ver", 0)))
+    except (jwt.PyJWTError, ValueError, TypeError):
         return None
+
+
+def decode_access_token(token: str) -> uuid.UUID | None:
+    """Returns the user id, or None if the token is invalid, expired or tampered with."""
+    claims = decode_token_claims(token)
+    return claims.user_id if claims else None
+
+def new_reset_secret() -> tuple[str, str]:
+    """A one-time password-reset secret and its SHA-256 hash. Only the hash is stored."""
+    secret = secrets.token_urlsafe(32)
+    return secret, hash_reset_secret(secret)
+
+
+def hash_reset_secret(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()

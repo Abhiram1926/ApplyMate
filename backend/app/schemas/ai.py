@@ -46,8 +46,7 @@ class AnalysisRead(AnalysisSummary):
 
 
 class AIStatus(BaseModel):
-    configured: bool
-    model: str
+    configured: bool  # only whether AI works; which model or key is used is admin-only
 
 
 # ---------- Phase 9 ----------

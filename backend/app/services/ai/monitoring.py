@@ -81,7 +81,7 @@ def tokens_used_today(db: Session, user: User) -> int:
     )
 
 
-def _group(db: Session, column, since, user: User) -> list[dict]:
+def _group(db: Session, column, filters) -> list[dict]:
     rows = db.execute(
         select(
             column,
@@ -90,16 +90,17 @@ def _group(db: Session, column, since, user: User) -> list[dict]:
             func.coalesce(func.sum(AIUsageEvent.total_tokens), 0),
             cast(func.avg(AIUsageEvent.latency_ms), Integer),
         )
-        .where(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= since)
+        .where(*filters)
         .group_by(column)
         .order_by(func.coalesce(func.sum(AIUsageEvent.total_tokens), 0).desc())
     ).all()
     return [{"name": name, "calls": calls, "errors": errors, "total_tokens": tokens, "avg_latency_ms": latency} for name, calls, errors, tokens, latency in rows]
 
 
-def usage_summary(db: Session, user: User, days: int, daily_limit: int) -> dict:
+def usage_summary(db: Session, user: User | None, days: int, daily_limit: int) -> dict:
+    """AI usage for one user, or for the whole platform when user is None (admin AI analytics)."""
     since = datetime.now(UTC) - timedelta(days=days)
-    mine = (AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= since)
+    mine = (AIUsageEvent.created_at >= since,) + ((AIUsageEvent.user_id == user.id,) if user else ())
     calls, errors, tokens, avg_latency, p95_latency = db.execute(
         select(
             func.count(),
@@ -122,7 +123,9 @@ def usage_summary(db: Session, user: User, days: int, daily_limit: int) -> dict:
     return {
         "days": days,
         "daily_token_limit": daily_limit or None,
-        "tokens_today": tokens_used_today(db, user),
+        "tokens_today": tokens_used_today(db, user) if user else db.scalar(
+            select(func.coalesce(func.sum(AIUsageEvent.total_tokens), 0)).where(AIUsageEvent.created_at >= start_of_today())
+        ),
         "totals": {
             "calls": calls,
             "errors": errors,
@@ -131,11 +134,12 @@ def usage_summary(db: Session, user: User, days: int, daily_limit: int) -> dict:
             "avg_latency_ms": avg_latency,
             "p95_latency_ms": p95_latency,
         },
-        "by_endpoint": _group(db, AIUsageEvent.endpoint, since, user),
-        "by_operation": _group(db, AIUsageEvent.operation, since, user),
+        "by_endpoint": _group(db, AIUsageEvent.endpoint, mine),
+        "by_operation": _group(db, AIUsageEvent.operation, mine),
+        "by_model": _group(db, AIUsageEvent.model, mine),
         "daily": [{"date": moment.date().isoformat(), "calls": count, "total_tokens": total} for moment, count, total in daily],
         "recent_errors": [
-            {"created_at": e.created_at, "endpoint": e.endpoint, "operation": e.operation, "error_code": e.error_code}
+            {"created_at": e.created_at, "endpoint": e.endpoint, "operation": e.operation, "error_code": e.error_code, "model": e.model}
             for e in recent_errors
         ],
     }

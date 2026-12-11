@@ -100,7 +100,9 @@ def test_change_password(client, auth_headers):
     assert bad.status_code == 422
 
     ok = client.post(f"{API}/change-password", headers=auth_headers, json={"current_password": "secret123", "new_password": "newpass123"})
-    assert ok.status_code == 204
+    assert ok.status_code == 200
+    assert client.get(f"{API}/me", headers=auth_headers).status_code == 401  # other sessions are signed out
+    assert client.get(f"{API}/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"}).status_code == 200
     assert client.post(f"{API}/login", json={"email": "alice@example.com", "password": "newpass123"}).status_code == 200
     assert client.post(f"{API}/login", json={"email": "alice@example.com", "password": "secret123"}).status_code == 401
 

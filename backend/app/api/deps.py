@@ -5,8 +5,11 @@
 `CurrentUser` makes an endpoint protected: FastAPI runs `get_current_user` first, which
 reads the "Authorization: Bearer <token>" header, verifies the JWT and loads the user.
 No valid token -> 401 before the endpoint code even runs.
+`CurrentAdmin` does the same for the admin portal: only administrator accounts, signed in
+through the admin login, get past it (everyone else: 401 or 403).
 """
 
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -14,10 +17,10 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.errors import AIBudgetExceededError, AuthenticationError
+from app.core.errors import AIBudgetExceededError, AuthenticationError, ForbiddenError, ServiceUnavailableError
 from app.core.rate_limit import enforce
 from app.core.config import get_settings
-from app.core.security import decode_access_token
+from app.core.security import decode_token_claims
 from app.database.session import get_db
 from app.models import User
 
@@ -27,24 +30,74 @@ bearer_scheme = HTTPBearer(auto_error=False, description="Paste the access_token
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def get_current_user(
-    db: DbSession,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-) -> User:
+LAST_SEEN_EVERY = timedelta(hours=1)
+
+
+def _authenticate(request: Request, db: Session, credentials: HTTPAuthorizationCredentials | None, portal: str) -> User:
+    """Who is calling, checked on the SERVER for every request (the frontend is never trusted):
+
+    1. a valid, unexpired, untampered token
+    2. the account still exists and is active
+    3. the token was not revoked (logout, password change/reset, deactivation bump token_version)
+    4. the token comes from this portal's login AND the account's role (loaded from the
+       database, not from the token) matches: user APIs are for job seekers, admin APIs for admins.
+    """
     if credentials is None:
         raise AuthenticationError("Not authenticated")
 
-    user_id = decode_access_token(credentials.credentials)
-    if user_id is None:
+    claims = decode_token_claims(credentials.credentials)
+    if claims is None:
         raise AuthenticationError("Your session has expired or is invalid. Please log in again.")
 
-    user = db.get(User, user_id)
-    if user is None or not user.is_active:
-        raise AuthenticationError("Account not found or disabled")
+    user = db.get(User, claims.user_id)
+    if user is None or not user.is_active or claims.version != user.token_version:
+        raise AuthenticationError("Your session has ended. Please log in again.")
+
+    expected_role = "admin" if portal == "admin" else "user"
+    if claims.scope != portal or user.role != expected_role:
+        if portal == "admin":
+            raise ForbiddenError("You don't have permission to access this.")
+        raise ForbiddenError("This is an administrator account. Use the admin portal.")
+
+    request.state.user_id = user.id  # for the request log (API monitoring)
+    now = datetime.now(UTC)
+    if user.last_seen_at is None or now - user.last_seen_at > LAST_SEEN_EVERY:
+        user.last_seen_at = now  # "active users" on the admin dashboard; at most one write per hour
+        db.commit()
     return user
 
 
+def get_current_user(
+    request: Request,
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> User:
+    """A signed-in JOB SEEKER (user portal). Admin accounts get 403."""
+    return _authenticate(request, db, credentials, "user")
+
+
+def get_current_admin(
+    request: Request,
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> User:
+    """A signed-in ADMINISTRATOR (admin portal). Everyone else gets 401/403."""
+    return _authenticate(request, db, credentials, "admin")
+
+
+def get_any_account(
+    request: Request,
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> User:
+    """Either portal (used only by /auth/me and /auth/logout, which every account needs)."""
+    claims = decode_token_claims(credentials.credentials) if credentials else None
+    return _authenticate(request, db, credentials, claims.scope if claims else "user")
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentAdmin = Annotated[User, Depends(get_current_admin)]
+AnyAccount = Annotated[User, Depends(get_any_account)]
 
 
 def ai_rate_limit(user: CurrentUser, db: DbSession) -> None:
@@ -52,9 +105,13 @@ def ai_rate_limit(user: CurrentUser, db: DbSession) -> None:
     a short-term rate limit (calls per minute) and a daily token budget."""
     from app.services.ai import monitoring
 
+    from app.services import platform_service
+
     settings = get_settings()
+    if not platform_service.get_setting(db, "ai_features_enabled"):
+        raise ServiceUnavailableError("AI features are paused for maintenance. Please try again later.")
     enforce(f"ai:{user.id}", settings.AI_RATE_LIMIT_PER_MINUTE)
-    limit = settings.AI_DAILY_TOKEN_LIMIT_PER_USER
+    limit = platform_service.ai_daily_token_limit(db)
     if limit and monitoring.tokens_used_today(db, user) >= limit:
         raise AIBudgetExceededError(
             "You've reached today's AI usage limit. It resets at midnight UTC.", details={"daily_token_limit": limit}

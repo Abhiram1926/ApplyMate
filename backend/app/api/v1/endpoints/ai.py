@@ -17,7 +17,6 @@ from app.models.enums import AnalysisType
 from app.schemas.ai import (
     AgentActionRead,
     AIStatus,
-    AIUsageSummary,
     AnalysisRead,
     AnalysisRequest,
     AnalysisSummary,
@@ -37,7 +36,7 @@ from app.schemas.ai import (
     WritingDraftResponse,
 )
 from app.schemas.common import Page, Pagination
-from app.services.ai import agent_service, analysis_service, chat_service, interview_service, monitoring, rag_service, writing_service
+from app.services.ai import agent_service, analysis_service, chat_service, interview_service, rag_service, writing_service
 from app.services.ai.provider import AIProvider, get_ai_provider
 
 router = APIRouter(prefix="/ai", tags=["AI"], dependencies=[AIUsageTracking])  # monitoring: records any AI calls
@@ -53,9 +52,9 @@ def _read(analysis, cached: bool) -> AnalysisRead:
 
 @router.get("/status", response_model=AIStatus)
 def ai_status(user: CurrentUser):
-    """Lets the frontend show a friendly banner when no API key is configured."""
+    """Lets the frontend show a friendly banner when AI features are unavailable."""
     settings = get_settings()
-    return AIStatus(configured=bool(settings.GEMINI_API_KEY), model=settings.GEMINI_MODEL)
+    return AIStatus(configured=bool(settings.GEMINI_API_KEY and settings.gemini_key_valid))
 
 
 @router.post("/resume-analysis", response_model=AnalysisRead, dependencies=[AIRateLimit])
@@ -153,15 +152,6 @@ def rename_chat_session(session_id: uuid.UUID, data: ChatSessionRename, user: Cu
 @router.delete("/chat/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_chat_session(session_id: uuid.UUID, user: CurrentUser, db: DbSession):
     chat_service.delete_session(db, user, session_id)
-
-
-# ---------- monitoring ----------
-
-
-@router.get("/usage", response_model=AIUsageSummary)
-def ai_usage(user: CurrentUser, db: DbSession, days: Annotated[int, Query(ge=1, le=90)] = 30):
-    """Your AI usage: calls, tokens, latency, errors, and today's budget."""
-    return monitoring.usage_summary(db, user, days, get_settings().AI_DAILY_TOKEN_LIMIT_PER_USER)
 
 
 # ---------- agent: tool-call log and confirmations ----------

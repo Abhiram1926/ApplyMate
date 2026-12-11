@@ -26,4 +26,4 @@ certifi>=2024.8                # Mozilla CA bundle: verified HTTPS to Gemini on 
 
 # --- Testing ---
 pytest>=8.3
-httpx>=0.28                    # used by FastAPI's TestClient
+httpx>=0.28                    # TestClient, and the admin System status frontend check

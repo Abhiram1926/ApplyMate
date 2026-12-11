@@ -129,3 +129,23 @@ def other_auth_headers(client) -> dict:
     """Headers for a SECOND user "bob", used to prove users can't see each other's data."""
     token = register(client, email="bob@example.com", name="Bob")["access_token"]
     return {"Authorization": f"Bearer {token}"}
+
+
+def make_admin(db_session, email: str = "admin@example.com", password: str = "Admin-pass-123", name: str = "Ada Admin"):
+    """An administrator account, created directly in the database (as the create_admin command does)."""
+    from app.core.security import hash_password
+    from app.models import User
+
+    admin = User(email=email, full_name=name, password_hash=hash_password(password), role="admin")
+    db_session.add(admin)
+    db_session.commit()
+    return admin
+
+
+@pytest.fixture
+def admin_headers(client, db_session) -> dict:
+    """Headers for an administrator signed in through the ADMIN login."""
+    make_admin(db_session)
+    response = client.post("/api/v1/auth/admin/login", json={"email": "admin@example.com", "password": "Admin-pass-123"})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
