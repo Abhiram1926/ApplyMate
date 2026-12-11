@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import apiClient, { setUnauthorizedHandler } from './apiClient'
-import { getErrorMessage, getFieldErrors } from '../utils/apiError'
+import { TEMPORARY_PROBLEM, getErrorMessage, getFieldErrors } from '../utils/apiError'
 
 /*
   We replace Axios's "adapter" (the part that really sends HTTP) with a fake,
@@ -58,7 +58,8 @@ describe('apiClient', () => {
 describe('apiError helpers', () => {
   it('reads the backend error message, network errors and fallbacks', () => {
     expect(getErrorMessage({ response: { data: { error: { message: 'Nope' } } } })).toBe('Nope')
-    expect(getErrorMessage({ request: {} })).toMatch(/cannot reach the server/i)
+    expect(getErrorMessage({ request: {} })).toBe(TEMPORARY_PROBLEM)
+    expect(getErrorMessage({ response: { status: 500, data: { detail: 'Traceback: secret internals' } } })).toBe(TEMPORARY_PROBLEM)
     expect(getErrorMessage({}, 'Fallback')).toBe('Fallback')
   })
 

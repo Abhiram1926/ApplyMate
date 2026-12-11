@@ -49,7 +49,7 @@ describe('RegisterPage', () => {
     const register = vi.fn().mockResolvedValue({})
     renderPage(register)
     await fill()
-    expect(register).toHaveBeenCalledWith({ fullName: 'Alice Smith', email: 'alice@example.com', password: 'secret123' })
+    expect(register).toHaveBeenCalledWith({ fullName: 'Alice Smith', email: 'alice@example.com', password: 'secret123', confirmPassword: 'secret123' })
     expect(await screen.findByText('Dashboard page')).toBeInTheDocument()
   })
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Activity, ChevronDown, LogOut, Settings } from 'lucide-react'
+import { ChevronDown, LogOut, Settings, UserRound } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { initials } from './Sidebar'
 
@@ -57,11 +57,11 @@ export default function UserMenu() {
           <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} className="focus-ring mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50">
             <Settings className="size-4 text-muted" aria-hidden="true" /> Settings
           </Link>
-          <Link role="menuitem" to="/status" onClick={() => setOpen(false)} className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50">
-            <Activity className="size-4 text-muted" aria-hidden="true" /> System status
+          <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50">
+            <UserRound className="size-4 text-muted" aria-hidden="true" /> My profile
           </Link>
           <div className="my-1 h-px bg-slate-100" aria-hidden="true" />
-          <button role="menuitem" type="button" onClick={logout} className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50">
+          <button role="menuitem" type="button" onClick={() => { setOpen(false); logout() }} className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50">
             <LogOut className="size-4" aria-hidden="true" /> Log out
           </button>
         </div>

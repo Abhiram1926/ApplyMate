@@ -96,14 +96,16 @@ function ProfileCard() {
   )
 }
 
-function PasswordCard() {
+// Changing the password signs out every OTHER device; the server returns a new token for this one.
+export function PasswordCard() {
+  const { refreshSession } = useAuth()
   const { showToast } = useToast()
   const form = useForm({ currentPassword: '', newPassword: '' }, PASSWORD_SCHEMA)
 
   const onSubmit = form.handleSubmit(async (values) => {
-    await authService.changePassword(values)
+    refreshSession(await authService.changePassword(values))
     form.reset({ currentPassword: '', newPassword: '' })
-    showToast({ title: 'Password changed' })
+    showToast({ title: 'Password changed', description: 'Other devices have been signed out.' })
   })
 
   return (

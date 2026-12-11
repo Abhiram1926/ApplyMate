@@ -72,9 +72,9 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         {user && (
           <Tooltip label={user.full_name} disabled={!collapsed} className={cn(!collapsed && 'min-w-0 flex-1')}>
             <NavLink
-              to="/settings"
+              to="/profile"
               onClick={onNavigate}
-              aria-label={collapsed ? `Settings for ${user.full_name}` : undefined}
+              aria-label={collapsed ? `My profile: ${user.full_name}` : undefined}
               className={cn('focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-white/[0.06]', collapsed && 'justify-center')}
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-400 to-secondary-500 text-[11px] font-semibold text-white" aria-hidden="true">

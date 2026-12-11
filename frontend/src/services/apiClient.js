@@ -33,7 +33,7 @@ export function setUnauthorizedHandler(handler) {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    const isAuthAttempt = /\/auth\/(login|register)$/.test(error.config?.url ?? '')
+    const isAuthAttempt = /\/auth\/(login|admin\/login|register|logout|reset-password|forgot-password)$/.test(error.config?.url ?? '')
     if (error.response?.status === 401 && !isAuthAttempt) {
       clearToken()
       unauthorizedHandler?.()

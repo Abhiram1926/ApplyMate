@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import apiClient from './apiClient'
 import { isLostResponse, runAnalysis, sendChatMessage, withAIResilience } from './aiService'
-import { getErrorMessage } from '../utils/apiError'
+import { TEMPORARY_PROBLEM, getErrorMessage } from '../utils/apiError'
 
 vi.mock('./apiClient', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
@@ -36,11 +36,11 @@ describe('AI calls when the response gets lost', () => {
     expect(getErrorMessage(error)).toMatch(/AI didn't finish/)
   })
 
-  it('keeps "cannot reach the server" when the API really is down', async () => {
+  it('shows the friendly temporary-problem message when the API really is down', async () => {
     apiClient.post.mockRejectedValue(lost())
     apiClient.get.mockRejectedValue(lost())
     const error = await withAIResilience(() => apiClient.post('/ai/x'), { retryDelayMs: 0 }).catch((e) => e)
-    expect(getErrorMessage(error)).toMatch(/Cannot reach the server/)
+    expect(getErrorMessage(error)).toBe(TEMPORARY_PROBLEM)
   })
 
   it('never retries a chat message (it would be sent twice)', async () => {

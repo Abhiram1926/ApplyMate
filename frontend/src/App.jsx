@@ -2,12 +2,16 @@ import { lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ToastProvider from './context/ToastProvider'
 import AuthProvider from './context/AuthProvider'
-import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards'
+import { AdminRoute, GuestRoute, ProtectedRoute } from './components/auth/RouteGuards'
 import AppLayout from './layouts/AppLayout'
 import AuthLayout from './layouts/AuthLayout'
+import AdminLayout from './layouts/AdminLayout'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import WelcomePage from './pages/WelcomePage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
+import AdminLoginPage from './pages/admin/AdminLoginPage'
 
 /*
   CODE SPLITTING: lazy(() => import(...)) downloads a page's JavaScript only when the
@@ -28,7 +32,21 @@ const InterviewPrepPage = lazy(() => import('./pages/InterviewPrepPage'))
 const CareerAssistantPage = lazy(() => import('./pages/CareerAssistantPage'))
 const SmartSearchPage = lazy(() => import('./pages/SmartSearchPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
-const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+
+// The admin portal: a separate bundle, downloaded only by administrators.
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'))
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'))
+const AdminApplicationsPage = lazy(() => import('./pages/admin/AdminApplicationsPage'))
+const AdminResumesPage = lazy(() => import('./pages/admin/AdminResumesPage'))
+const AdminAIUsagePage = lazy(() => import('./pages/admin/AdminAIUsagePage'))
+const AdminSystemStatusPage = lazy(() => import('./pages/admin/AdminSystemStatusPage'))
+const AdminApiMonitoringPage = lazy(() => import('./pages/admin/AdminApiMonitoringPage'))
+const AdminDatabasePage = lazy(() => import('./pages/admin/AdminDatabasePage'))
+const AdminLogsPage = lazy(() => import('./pages/admin/AdminLogsPage'))
+const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
+const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'))
+const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage'))
 // Dev-only page: in production builds DEV is false, so the bundler removes this import entirely.
 const UiKitPage = import.meta.env.DEV ? lazy(() => import('./pages/UiKitPage')) : null
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
@@ -37,9 +55,11 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
   The route table.
 
   Route guards are "layout routes" without a path:
-    <Route element={<GuestRoute />}>      -> only for logged-OUT users (login, register)
-    <Route element={<ProtectedRoute />}>  -> only for logged-IN users (everything else)
-  Inside the protected group, <AppLayout /> adds the sidebar and top bar.
+    <Route element={<GuestRoute />}>      -> only for logged-OUT visitors (login, register, passwords)
+    <Route element={<ProtectedRoute />}>  -> the USER portal: signed-in job seekers only
+    <Route element={<AdminRoute />}>      -> the ADMIN portal (/admin/*): administrators only
+  Each portal has its own layout and menu. The guards are for user experience; the backend
+  enforces the same rules on every API call.
 */
 export default function App() {
   return (
@@ -52,6 +72,31 @@ export default function App() {
               <Route element={<AuthLayout />}>
                 <Route path="login" element={<LoginPage />} />
                 <Route path="register" element={<RegisterPage />} />
+                <Route path="forgot-password" element={<ForgotPasswordPage />} />
+              </Route>
+              <Route path="admin/login" element={<AdminLoginPage />} />
+            </Route>
+            {/* Outside GuestRoute: a reset link must work even in a browser that is signed in. */}
+            <Route element={<AuthLayout />}>
+              <Route path="reset-password" element={<ResetPasswordPage />} />
+            </Route>
+
+            <Route path="admin" element={<AdminRoute />}>
+              <Route element={<AdminLayout />}>
+                <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="dashboard" element={<AdminDashboardPage />} />
+                <Route path="users" element={<AdminUsersPage />} />
+                <Route path="applications" element={<AdminApplicationsPage />} />
+                <Route path="resumes" element={<AdminResumesPage />} />
+                <Route path="ai-usage" element={<AdminAIUsagePage />} />
+                <Route path="system-status" element={<AdminSystemStatusPage />} />
+                <Route path="api-monitoring" element={<AdminApiMonitoringPage />} />
+                <Route path="database" element={<AdminDatabasePage />} />
+                <Route path="logs" element={<AdminLogsPage />} />
+                <Route path="reports" element={<AdminReportsPage />} />
+                <Route path="settings" element={<AdminSettingsPage />} />
+                <Route path="profile" element={<AdminProfilePage />} />
+                <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
               </Route>
             </Route>
 
@@ -71,8 +116,8 @@ export default function App() {
                 <Route path="ai/interview-prep" element={<InterviewPrepPage />} />
                 <Route path="ai/assistant" element={<CareerAssistantPage />} />
                 <Route path="ai/search" element={<SmartSearchPage />} />
+                <Route path="profile" element={<ProfilePage />} />
                 <Route path="settings" element={<SettingsPage />} />
-                <Route path="status" element={<SystemStatusPage />} />
                 {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

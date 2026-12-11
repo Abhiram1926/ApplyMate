@@ -1,5 +1,4 @@
 import {
-  Activity,
   BarChart3,
   Bot,
   Briefcase,
@@ -13,6 +12,7 @@ import {
   Settings,
   ScanSearch,
   Sparkles,
+  UserRound,
 } from 'lucide-react'
 
 /*
@@ -52,8 +52,8 @@ export const NAV_SECTIONS = [
   {
     title: 'Account',
     items: [
+      { label: 'My Profile', to: '/profile', icon: UserRound },
       { label: 'Settings', to: '/settings', icon: Settings },
-      { label: 'System status', to: '/status', icon: Activity },
       { label: 'UI kit', to: '/ui-kit', icon: Palette, devOnly: true },
     ],
   },

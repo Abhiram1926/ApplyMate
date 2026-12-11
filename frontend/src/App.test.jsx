@@ -1,15 +1,20 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import App from './App'
-import { getSystemHealth } from './services/healthService'
 import * as authService from './services/authService'
-import { TEST_USER } from './test/testUtils'
+import { TEST_ADMIN, TEST_USER } from './test/testUtils'
 
 // These tests boot the whole app (lazy-loaded pages), which is slow when the full suite runs in parallel.
 vi.setConfig({ testTimeout: 15000 })
 
-vi.mock('./services/healthService', () => ({ getSystemHealth: vi.fn() }))
+vi.mock('./services/profileService', () => ({ getPlatformNotice: vi.fn().mockResolvedValue({ announcement: null }), getProfile: vi.fn() }))
+vi.mock('./services/adminService', () => ({
+  getAdminDashboard: vi.fn().mockResolvedValue({
+    cards: { total_users: 3, active_users: 2, inactive_users: 1, users_seen_last_30_days: 2, total_applications: 9, applications_submitted: 7, interviews_scheduled: 1, offers_received: 1, total_ai_requests: 12, platform_errors_30_days: 0 },
+    registrations_daily: [], applications_daily: [], ai_requests_daily: [], applications_by_status: [], recent_users: [], recent_activity: [],
+  }),
+}))
 vi.mock('./services/authService')
 vi.mock('./services/dashboardService', () => ({
   getDashboardSummary: vi.fn().mockResolvedValue({ total_applications: 0, upcoming: [], recent_applications: [] }),
@@ -26,7 +31,6 @@ function renderAppAt(path, { loggedIn = true } = {}) {
 describe('App routing', () => {
   beforeEach(() => {
     window.sessionStorage.clear()
-    getSystemHealth.mockResolvedValue({ reachable: true, api: 'ok', database: 'ok' })
     authService.getMe.mockResolvedValue(TEST_USER)
   })
 
@@ -101,6 +105,56 @@ describe('App routing', () => {
     expect(window.sessionStorage.getItem('applymate.accessToken')).toBeNull()
     expect(window.sessionStorage.getItem('applymate.buddyGreeted')).toBeNull()
     expect(window.sessionStorage.getItem('applymate.buddySession')).toBeNull()
+  })
+
+  it('the old system status page no longer exists for job seekers', async () => {
+    renderAppAt('/status')
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it('sends job seekers who open an admin URL back to their dashboard', async () => {
+    renderAppAt('/admin/system-status')
+    expect(await screen.findByRole('heading', { level: 1, name: /^good (morning|afternoon|evening)/i })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/dashboard')
+  })
+
+  it('sends anonymous visitors of admin pages to the admin login', async () => {
+    renderAppAt('/admin/users', { loggedIn: false })
+    expect(await screen.findByRole('heading', { name: 'Administrator sign in' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/admin/login')
+  })
+
+  it('signs administrators in on the admin login and opens the admin dashboard', async () => {
+    authService.login.mockResolvedValue({ access_token: 'admin-token', user: TEST_ADMIN })
+    renderAppAt('/admin/login', { loggedIn: false })
+    await userEvent.type(await screen.findByLabelText(/email/i), 'admin@example.com')
+    await userEvent.type(screen.getByLabelText(/^password/i), 'Admin-pass-123')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in to admin portal' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Platform dashboard' })).toBeInTheDocument()
+    expect(authService.login).toHaveBeenCalledWith(expect.objectContaining({ email: 'admin@example.com' }), { portal: 'admin' })
+    expect(window.location.pathname).toBe('/admin/dashboard')
+    const adminNav = screen.getByRole('navigation', { name: 'Admin' })
+    for (const label of ['User Management', 'System Status', 'API Monitoring', 'Database Monitoring', 'Error Logs', 'Platform Settings']) {
+      expect(within(adminNav).getByRole('link', { name: label })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('link', { name: 'Resume Analyzer' })).not.toBeInTheDocument() // no job-search menu here
+  })
+
+  it('keeps administrators out of the job seeker portal', async () => {
+    authService.getMe.mockResolvedValue(TEST_ADMIN)
+    renderAppAt('/applications')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Platform dashboard' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/admin/dashboard')
+  })
+
+  it('tells an administrator who uses the user login where to sign in', async () => {
+    authService.login.mockRejectedValue({ response: { status: 403, data: { error: { code: 'use_admin_login', message: 'Administrators sign in on the admin portal.' } } } })
+    renderAppAt('/login', { loggedIn: false })
+    await userEvent.type(await screen.findByLabelText(/email/i), 'admin@example.com')
+    await userEvent.type(screen.getByLabelText(/^password/i), 'Admin-pass-123')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByRole('link', { name: /admin login/i })).toHaveAttribute('href', '/admin/login')
   })
 
   it('shows a not-found page for unknown URLs', async () => {

@@ -128,7 +128,7 @@ describe('AIAnalyzerPage', () => {
   it('warns when AI is not configured', async () => {
     aiService.getAIStatus.mockResolvedValue({ configured: false, model: 'gemini' })
     renderPage()
-    expect(await screen.findByText(/AI features are not configured yet/i)).toBeInTheDocument()
+    expect(await screen.findByText(/AI features aren't available right now/i)).toBeInTheDocument()
   })
 
   it('turns the analysis into an interview prep set in one click', async () => {

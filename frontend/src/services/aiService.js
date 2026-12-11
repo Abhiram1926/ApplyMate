@@ -11,7 +11,7 @@ const AI_TIMEOUT = 90000
     1. retry once when it's safe (analyses and prep sets are cached by input, so a retry of a request
        that actually finished returns the stored result at no extra AI cost);
     2. if it still fails but /health answers, explain that the AI didn't finish, instead of
-       "cannot reach the server".
+       "temporary technical difficulties".
 */
 export function isLostResponse(error) {
   if (error?.code === 'ECONNABORTED') return false // our own timeout: has its own message
@@ -39,7 +39,7 @@ export async function withAIResilience(request, { retry = false, retryDelayMs = 
       await apiClient.get('/health', { timeout: 8000 })
       error.userMessage = "The AI didn't finish this time (Google's AI service may be busy). Nothing is wrong with your input: please try again in a minute."
     } catch {
-      // The API itself is unreachable: keep the normal "cannot reach the server" message.
+      // The API itself is unreachable: keep the friendly "temporary difficulties" message.
     }
     throw error
   }
@@ -214,11 +214,4 @@ export async function renameChatSession(id, title) {
 
 export async function deleteChatSession(id) {
   await apiClient.delete(`/ai/chat/sessions/${id}`)
-}
-
-// ---------- monitoring ----------
-
-export async function getAIUsage({ days = 30 } = {}) {
-  const { data } = await apiClient.get('/ai/usage', { params: { days } })
-  return data // { totals, by_endpoint, by_operation, daily, recent_errors, tokens_today, daily_token_limit }
 }

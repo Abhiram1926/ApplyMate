@@ -25,7 +25,7 @@ export default function RegisterPage() {
 
   const onSubmit = form.handleSubmit(
     async (values) => {
-      await register({ fullName: values.fullName.trim(), email: values.email.trim(), password: values.password })
+      await register({ fullName: values.fullName.trim(), email: values.email.trim(), password: values.password, confirmPassword: values.confirmPassword })
       navigate('/dashboard', { replace: true })
     },
     { fieldMap: { full_name: 'fullName' } },

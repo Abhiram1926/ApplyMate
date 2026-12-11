@@ -7,8 +7,11 @@ export const TEST_USER = {
   email: 'alice@example.com',
   full_name: 'Alice Smith',
   target_role: null,
+  role: 'user',
   created_at: '2026-11-01T10:00:00Z',
 }
+
+export const TEST_ADMIN = { ...TEST_USER, id: '22222222-2222-2222-2222-222222222222', email: 'admin@example.com', full_name: 'Ada Admin', role: 'admin' }
 
 // Provides a fake logged-in user (override any field via `auth`) plus the toast system.
 export function TestProviders({ children, auth = {} }) {
@@ -19,6 +22,7 @@ export function TestProviders({ children, auth = {} }) {
     register: vi.fn(),
     logout: vi.fn(),
     setUser: vi.fn(),
+    refreshSession: vi.fn(),
     ...auth,
   }
   return (

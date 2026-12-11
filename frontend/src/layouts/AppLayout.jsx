@@ -6,6 +6,7 @@ import Topbar from './Topbar'
 import ErrorBoundary from '../components/common/ErrorBoundary'
 import Spinner from '../components/common/Spinner'
 import Buddy from '../components/buddy/Buddy'
+import AnnouncementBanner from '../components/common/AnnouncementBanner'
 import { cn } from '../utils/cn'
 
 /*
@@ -99,6 +100,7 @@ export default function AppLayout() {
       <div className="flex min-h-screen flex-col">
         <Topbar onOpenMenu={() => setMobileNavOpen(true)} menuButtonRef={menuButtonRef} />
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-8 lg:pt-8">
+          <AnnouncementBanner />
           {/* key: a new page gets a fresh boundary; Suspense shows a spinner while a page's code downloads */}
           <ErrorBoundary key={pathname}>
             <div key={pathname} className="animate-rise">
